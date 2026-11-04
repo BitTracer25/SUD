@@ -1,0 +1,941 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>SUD Chain</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        /* ---------- 1. TOKENS ----------
+           Deep ink background, bone-white text, one ember signal colour
+           (reserved for mining, primary actions and "live" state),
+           and a lattice blue for the cryptographic structure. */
+        :root {
+            --bg: #0c1120;
+            --panel: #131a2c;
+            --raised: #1a2338;
+            --line: #28324a;
+            --line-soft: #1e2740;
+            --text: #ebe7dc;
+            --muted: #8a93a8;
+            --dim: #5b6479;
+            --ember: #ff8a3d;
+            --ember-ink: #1a0d04;
+            --ember-soft: rgba(255, 138, 61, 0.12);
+            --lattice: #7aa2ff;
+            --ok: #5fd3a0;
+            --bad: #ff6b7a;
+            --radius: 12px;
+            --display: "Archivo", "Helvetica Neue", Arial, sans-serif;
+            --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            color-scheme: dark;
+        }
+
+        /* ---------- 2. BASE ---------- */
+        * { box-sizing: border-box; }
+        html, body { height: 100%; }
+        body {
+            margin: 0;
+            background: var(--bg);
+            color: var(--text);
+            font: 400 15px/1.55 var(--display);
+            overflow: hidden;
+            -webkit-font-smoothing: antialiased;
+        }
+        h1, h2, h3 { margin: 0; font-weight: 650; font-stretch: 110%; letter-spacing: -0.01em; }
+        h2 { font-size: 18px; }
+        p { margin: 0; }
+        button, input { font: inherit; }
+        :focus-visible { outline: 2px solid var(--lattice); outline-offset: 2px; border-radius: 6px; }
+
+        .label { font-size: 13px; color: var(--muted); }
+        .sub { font-size: 13px; color: var(--muted); }
+        .addr { font: 400 13px/1.5 var(--mono); color: var(--lattice); word-break: break-all; }
+        .addr-sm { font: 400 12px/1.4 var(--mono); color: var(--muted); }
+        .big {
+            font-size: 40px; line-height: 1; font-weight: 650;
+            font-stretch: 105%; letter-spacing: -0.02em;
+            font-variant-numeric: tabular-nums;
+        }
+        .big.dim { color: var(--muted); }
+        .big small { font-size: 16px; font-weight: 500; color: var(--muted); letter-spacing: 0; }
+
+        /* ---------- 3. COMPONENTS ---------- */
+        .card {
+            background: var(--panel);
+            border: 1px solid var(--line);
+            border-radius: var(--radius);
+            padding: 24px;
+            display: grid;
+            gap: 18px;
+        }
+        .card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px 12px; flex-wrap: wrap; }
+
+        .btn {
+            font: 600 14px/1 var(--display);
+            color: var(--text);
+            background: var(--raised);
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            padding: 12px 18px;
+            cursor: pointer;
+            transition: border-color .15s, color .15s, filter .15s;
+        }
+        .btn:hover { border-color: var(--lattice); }
+        .btn.primary { background: var(--ember); border-color: var(--ember); color: var(--ember-ink); }
+        .btn.primary:hover { filter: brightness(1.06); border-color: var(--ember); }
+        .btn:disabled { opacity: .5; cursor: not-allowed; }
+        .btn.toggle {
+            font-size: 16px; padding: 18px 22px; min-width: 220px;
+        }
+        .btn.toggle[aria-pressed="true"] {
+            background: var(--ember-soft); border-color: var(--ember); color: var(--ember);
+        }
+
+        .pill {
+            display: inline-flex; align-items: center; gap: 8px;
+            font-size: 13px; font-weight: 500;
+            padding: 4px 11px; border-radius: 999px;
+            border: 1px solid currentColor; width: max-content;
+        }
+        .pill .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+        .pill.ok { color: var(--ok); }
+        .pill.idle { color: var(--muted); }
+        .pill.ember { color: var(--ember); }
+
+        .pending-dot {
+            display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+            background: var(--ember); margin-right: 8px; vertical-align: middle;
+            opacity: 0; transition: opacity .3s;
+        }
+        .hero.pending .pending-dot { opacity: 1; animation: pulse 1.8s ease-in-out infinite; }
+        @keyframes pulse { 0%,100% { box-shadow: 0 0 0 0 rgba(255,138,61,.5); } 50% { box-shadow: 0 0 0 7px rgba(255,138,61,0); } }
+
+        label { display: grid; gap: 6px; font-size: 13px; color: var(--muted); }
+        .input {
+            width: 100%;
+            background: var(--bg);
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            padding: 11px 13px;
+            color: var(--text);
+            font: 400 14px var(--mono);
+        }
+        .input::placeholder { color: var(--dim); }
+        .input:focus { outline: none; border-color: var(--lattice); box-shadow: 0 0 0 3px rgba(122,162,255,.18); }
+        .err { font-size: 13px; color: var(--bad); min-height: 18px; }
+
+        .kv {
+            display: flex; justify-content: space-between; align-items: center; gap: 16px;
+            padding: 12px 0; border-bottom: 1px solid var(--line-soft);
+        }
+        .kv:last-child { border-bottom: none; }
+        .kv > span:first-child { color: var(--muted); }
+        .kv > span:last-child { font-variant-numeric: tabular-nums; text-align: right; }
+
+        /* Lattice: a 5x5 point grid whose edges come from the hash bits. */
+        .lattice svg { display: block; width: 100%; height: auto; }
+        .lattice .edges line { stroke: var(--lattice); stroke-width: 1.6; stroke-linecap: round; opacity: .75; }
+        .lattice .node { fill: var(--line); }
+        .lattice .node.live { fill: var(--ember); }
+
+        /* Sparkline for hash rate */
+        .spark { display: flex; align-items: flex-end; gap: 3px; height: 120px; }
+        .spark i {
+            flex: 1; min-height: 2px; background: var(--lattice); opacity: .75;
+            border-radius: 3px 3px 0 0; transition: height .5s ease;
+        }
+
+        /* ---------- 4. LAYOUT ---------- */
+        .shell { display: grid; grid-template-columns: 232px 1fr; height: 100vh; }
+
+        .side {
+            background: var(--bg);
+            border-right: 1px solid var(--line-soft);
+            padding: 24px 14px;
+            display: flex; flex-direction: column; gap: 6px;
+        }
+        .brand { display: flex; align-items: center; gap: 10px; padding: 4px 10px 26px; font-size: 17px; font-weight: 650; font-stretch: 112%; }
+        .brand svg { width: 26px; height: 26px; flex: none; }
+        .nav { display: flex; flex-direction: column; gap: 4px; }
+        .nav-btn {
+            display: flex; align-items: center; gap: 10px;
+            padding: 10px 12px; border-radius: 8px;
+            color: var(--muted); background: transparent; border: none;
+            font-weight: 500; text-align: left; cursor: pointer; width: 100%;
+            transition: color .15s, background .15s;
+        }
+        .nav-btn:hover { color: var(--text); background: var(--panel); }
+        .nav-btn.active { color: var(--text); background: var(--raised); box-shadow: inset 2px 0 0 var(--ember); }
+        .side-foot { margin-top: auto; padding: 14px 12px 0; border-top: 1px solid var(--line-soft); font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+        .side-foot .live { width: 7px; height: 7px; border-radius: 50%; background: var(--dim); }
+        .side-foot.on .live { background: var(--ok); }
+
+        .main {
+            overflow-y: auto; height: 100%;
+            background-color: var(--bg);
+            background-image: radial-gradient(circle at 1px 1px, var(--line-soft) 1px, transparent 0);
+            background-size: 26px 26px;
+        }
+        .top {
+            position: sticky; top: 0; z-index: 2;
+            display: flex; align-items: center; gap: 22px;
+            padding: 16px 40px;
+            background: rgba(12, 17, 32, .88);
+            backdrop-filter: blur(8px);
+            border-bottom: 1px solid var(--line-soft);
+        }
+        .top .meta { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+        .top .meta strong { color: var(--text); font-weight: 600; }
+
+        .content { padding: 36px 40px 56px; max-width: 1080px; margin: 0 auto; display: grid; gap: 22px; width: 100%; }
+        .view { display: none; }
+        .view.active { display: grid; gap: 22px; }
+        .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 22px; }
+        .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+        .form-grid .span-2 { grid-column: span 2; }
+        .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+        .row.end { justify-content: flex-end; }
+        .row.grow > .input { flex: 1; }
+
+        /* Wallet hero */
+        .hero { grid-template-columns: 200px 1fr; gap: 32px; align-items: center; padding: 30px; }
+        .hero .lattice { width: 200px; }
+        .hero-body { display: grid; gap: 22px; min-width: 0; }
+        .balances { display: flex; gap: 48px; flex-wrap: wrap; }
+        .balances > div { display: grid; gap: 8px; }
+
+        /* Tables */
+        .table-wrap { overflow-x: auto; margin: 0 -24px -24px; }
+        .tx-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+        .tx-table th, .tx-table td { padding: 13px 24px; text-align: left; border-top: 1px solid var(--line-soft); }
+        .tx-table th { color: var(--muted); font-weight: 500; font-size: 13px; border-top: 1px solid var(--line); }
+        .tx-table td { font-variant-numeric: tabular-nums; }
+        .tag { font-size: 12px; font-weight: 500; padding: 3px 10px; border-radius: 999px; white-space: nowrap; }
+        .tag.in { background: rgba(95,211,160,.12); color: var(--ok); }
+        .tag.out { background: rgba(255,107,122,.12); color: var(--bad); }
+        .tag.reward { background: var(--ember-soft); color: var(--ember); }
+        .amt { font-weight: 600; }
+        .amt.in { color: var(--ok); }
+        .amt.out { color: var(--bad); }
+
+        /* Miner */
+        .miner-hero { grid-template-columns: 1fr auto; align-items: center; }
+        .miner-hero h2 { font-size: 22px; }
+        .miner-hero p { margin-top: 6px; }
+
+        /* Explorer chain */
+        .chain { display: grid; gap: 2px; padding: 8px 0; }
+        .chain-item {
+            position: relative;
+            display: grid; grid-template-columns: 22px 56px 1fr; gap: 14px; align-items: center;
+            padding: 14px 16px; border: none; border-radius: 10px;
+            background: transparent; color: inherit; text-align: left; cursor: pointer;
+            transition: background .15s;
+        }
+        .chain-item:hover, .chain-item:focus-visible { background: var(--panel); }
+        .chain-item::before {
+            content: ""; position: absolute; left: 26px; top: 0; bottom: 0;
+            width: 2px; background: var(--line);
+        }
+        .chain-item:first-child::before { top: 50%; }
+        .chain-item:last-child::before { bottom: 50%; }
+        .chain-node {
+            position: relative; z-index: 1; justify-self: center;
+            width: 12px; height: 12px; border-radius: 50%;
+            background: var(--bg); border: 2px solid var(--lattice);
+        }
+        .chain-item:first-child .chain-node { background: var(--ember); border-color: var(--ember); }
+        .chain-lattice { width: 56px; }
+        .chain-lattice .edges line { stroke-width: 4; }
+        .chain-lattice .node { r: 0; }
+        .chain-main { display: grid; gap: 4px; min-width: 0; }
+        .chain-title { font-weight: 600; font-size: 16px; font-stretch: 105%; }
+        .chain-item.is-new { animation: arrive .5s ease-out both; }
+        @keyframes arrive { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: none; } }
+
+        /* Modal */
+        .modal-overlay {
+            display: none; position: fixed; inset: 0; z-index: 100;
+            background: rgba(4, 7, 14, .72); backdrop-filter: blur(3px);
+            justify-content: center; align-items: center; padding: 20px;
+        }
+        .modal-overlay.active { display: flex; }
+        .modal-card {
+            background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+            width: min(820px, 100%); max-height: 86vh; overflow-y: auto; padding: 26px;
+            box-shadow: 0 30px 60px -20px rgba(0,0,0,.6);
+        }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 16px; }
+        .modal-meta { display: grid; gap: 8px; padding-bottom: 18px; border-bottom: 1px solid var(--line-soft); }
+        .close-btn { background: none; border: none; color: var(--muted); font-size: 24px; line-height: 1; cursor: pointer; padding: 4px 8px; border-radius: 6px; }
+        .close-btn:hover { color: var(--text); background: var(--raised); }
+        .tx-card { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin-top: 12px; display: grid; gap: 10px; }
+        .tx-card-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+        .sig-box {
+            background: var(--panel); padding: 10px; border-radius: 6px;
+            font: 400 11px/1.5 var(--mono); word-break: break-all; color: var(--lattice);
+            max-height: 72px; overflow-y: auto; margin-top: 4px;
+        }
+
+        /* Auth */
+        #auth-overlay {
+            position: fixed; inset: 0; z-index: 1000;
+            display: none; align-items: center; justify-content: center; padding: 20px;
+            background-color: var(--bg);
+            background-image: radial-gradient(circle at 1px 1px, var(--line-soft) 1px, transparent 0);
+            background-size: 26px 26px;
+            transition: opacity .35s ease;
+            overflow: hidden;
+        }
+        #auth-overlay.active { display: flex; }
+        #auth-overlay.leaving { opacity: 0; pointer-events: none; }
+        #auth-lattice { position: absolute; width: min(620px, 90vw); opacity: .22; pointer-events: none; }
+        .auth-card { position: relative; width: min(400px, 100%); padding: 30px; }
+        .auth-card .brand { padding: 0 0 6px; }
+        .auth-card h2 { font-size: 22px; margin-top: 4px; }
+        .auth-card p { color: var(--muted); }
+        #auth-error { color: var(--bad); font-size: 13px; min-height: 18px; }
+
+        /* Toasts */
+        .toasts { position: fixed; right: 22px; bottom: 22px; display: grid; gap: 10px; z-index: 200; }
+        .toast {
+            background: var(--raised); border: 1px solid var(--line); border-left: 3px solid var(--lattice);
+            border-radius: 8px; padding: 12px 16px; font-size: 14px; max-width: 360px;
+            box-shadow: 0 16px 30px -12px rgba(0,0,0,.6);
+            animation: toast-in .25s ease-out both;
+        }
+        .toast.ok { border-left-color: var(--ok); }
+        .toast.err { border-left-color: var(--bad); }
+        .toast.out { animation: toast-out .25s ease-in both; }
+        @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+        @keyframes toast-out { to { opacity: 0; transform: translateY(8px); } }
+
+        /* Responsive */
+        @media (max-width: 760px) {
+            body { overflow: auto; }
+            .shell { grid-template-columns: 1fr; height: auto; min-height: 100vh; }
+            .side { flex-direction: row; align-items: center; gap: 8px; border-right: none; border-bottom: 1px solid var(--line-soft); padding: 12px; position: sticky; top: 0; z-index: 3; background: var(--bg); }
+            .brand { padding: 0 6px 0 0; }
+            .brand span { display: none; }
+            .nav { flex-direction: row; overflow-x: auto; flex: 1; }
+            .nav-btn { white-space: nowrap; width: auto; }
+            .side-foot { display: none; }
+            .main { height: auto; overflow: visible; }
+            .top { padding: 12px 18px; gap: 14px; flex-wrap: wrap; }
+            .content { padding: 22px 18px 40px; }
+            .hero { grid-template-columns: 1fr; justify-items: center; text-align: center; }
+            .hero-body { justify-items: center; }
+            .balances { justify-content: center; }
+            .form-grid { grid-template-columns: 1fr; }
+            .form-grid .span-2 { grid-column: auto; }
+            .miner-hero { grid-template-columns: 1fr; }
+            .miner-hero .btn.toggle { width: 100%; }
+            .table-wrap { margin: 0 -24px -24px; }
+            .big { font-size: 34px; }
+        }
+
+        /* Respect reduced motion */
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { animation: none !important; transition: none !important; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="shell">
+
+    <!-- AUTHENTICATION OVERLAY -->
+    <div id="auth-overlay" class="active">
+        <div id="auth-lattice" class="lattice" aria-hidden="true"></div>
+        <div class="card auth-card">
+            <div class="brand" aria-hidden="true">
+                <svg viewBox="0 0 26 26"><path d="M4 6 L13 13 L22 6 M4 20 L13 13 L22 20" fill="none" stroke="#7aa2ff" stroke-width="1.6"/><circle cx="4" cy="6" r="2.4" fill="#7aa2ff"/><circle cx="22" cy="6" r="2.4" fill="#7aa2ff"/><circle cx="4" cy="20" r="2.4" fill="#7aa2ff"/><circle cx="22" cy="20" r="2.4" fill="#ff8a3d"/><circle cx="13" cy="13" r="3" fill="#ff8a3d"/></svg>
+                <span>SUD Chain</span>
+            </div>
+            <h2 id="auth-title">Create your wallet</h2>
+            <p id="auth-subtitle">Checking for an existing wallet…</p>
+            <input type="password" id="auth-password" class="input" placeholder="Password" autocomplete="current-password" />
+            <div id="auth-error" role="alert"></div>
+            <button id="btn-auth" class="btn primary" style="width:100%;">Starting…</button>
+        </div>
+    </div>
+
+    <!-- SIDEBAR -->
+    <aside class="side">
+        <div class="brand">
+            <svg viewBox="0 0 26 26" aria-hidden="true"><path d="M4 6 L13 13 L22 6 M4 20 L13 13 L22 20" fill="none" stroke="#7aa2ff" stroke-width="1.6"/><circle cx="4" cy="6" r="2.4" fill="#7aa2ff"/><circle cx="22" cy="6" r="2.4" fill="#7aa2ff"/><circle cx="4" cy="20" r="2.4" fill="#7aa2ff"/><circle cx="22" cy="20" r="2.4" fill="#ff8a3d"/><circle cx="13" cy="13" r="3" fill="#ff8a3d"/></svg>
+            <span>SUD Chain</span>
+        </div>
+        <nav class="nav" aria-label="Sections">
+            <button class="nav-btn active" data-target="view-wallet" aria-current="page">Wallet</button>
+            <button class="nav-btn" data-target="view-miner">Mining</button>
+            <button class="nav-btn" data-target="view-explorer">Explorer</button>
+            <button class="nav-btn" data-target="view-node">Node</button>
+        </nav>
+        <div class="side-foot" id="side-foot"><span class="live"></span><span id="side-status">Not connected</span></div>
+    </aside>
+
+    <!-- MAIN -->
+    <div class="main">
+        <header class="top">
+            <span class="pill idle" id="status-sync"><span class="dot"></span><span id="status-sync-text">Starting</span></span>
+            <span class="meta">Height <strong id="status-height">—</strong></span>
+            <span class="meta">Peers <strong id="status-peers">0</strong></span>
+        </header>
+
+        <!-- WALLET -->
+        <main class="content view active" id="view-wallet">
+            <section class="card hero" id="hero">
+                <div class="lattice" id="wallet-lattice" aria-hidden="true"></div>
+                <div class="hero-body">
+                    <div style="display:grid; gap:6px;">
+                        <p class="label">Your address</p>
+                        <p class="addr" id="wallet-address">Loading…</p>
+                    </div>
+                    <div class="balances">
+                        <div>
+                            <p class="label">Spendable</p>
+                            <p class="big" id="wallet-spendable">0 <small>SUD</small></p>
+                        </div>
+                        <div>
+                            <p class="label"><span class="pending-dot"></span>Maturing</p>
+                            <p class="big dim" id="wallet-maturing">0 <small>SUD</small></p>
+                        </div>
+                    </div>
+                    <p class="sub" id="maturity-note">Mining rewards become spendable after confirmations.</p>
+                </div>
+            </section>
+
+            <section class="card">
+                <div class="card-head"><h2>Send SUD</h2><span class="sub">Signed with ML-DSA-44 on this device</span></div>
+                <div class="form-grid">
+                    <label class="span-2">Recipient address
+                        <input type="text" class="input" id="send-to" placeholder="64 hex characters" autocomplete="off" spellcheck="false">
+                    </label>
+                    <label>Amount (SUD)
+                        <input type="number" class="input" id="send-amount" min="1" step="1" placeholder="0">
+                    </label>
+                    <label>Fee (SUD)
+                        <input type="number" class="input" id="send-fee" min="0" step="1" value="5">
+                    </label>
+                </div>
+                <div class="row end">
+                    <p class="err" id="send-err" role="alert" style="margin-right:auto;"></p>
+                    <button class="btn primary" id="btn-send">Sign and send</button>
+                </div>
+            </section>
+
+            <section class="card">
+                <div class="card-head"><h2>Recent activity</h2></div>
+                <div class="table-wrap">
+                    <table class="tx-table">
+                        <thead>
+                        <tr><th>Type</th><th>Block</th><th>Transaction</th><th>Amount</th></tr>
+                        </thead>
+                        <tbody id="tx-table-body">
+                        <tr><td colspan="4" class="sub" style="text-align:center; padding:28px;">Unlock your wallet to see activity.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </main>
+
+        <!-- MINING -->
+        <main class="content view" id="view-miner">
+            <section class="card miner-hero">
+                <div>
+                    <h2>Mining</h2>
+                    <p class="sub">Hashing runs on this device. Blocks you find are sent to peers.</p>
+                </div>
+                <button class="btn toggle" id="btn-mine-toggle" aria-pressed="false">Start mining</button>
+            </section>
+
+            <div class="grid-2">
+                <section class="card">
+                    <div class="card-head">
+                        <p class="label">Hash rate</p>
+                        <span class="sub">last 80 seconds</span>
+                    </div>
+                    <p class="big"><span id="miner-rate">0</span> <small>nonces/s</small></p>
+                    <div class="spark" id="miner-spark" aria-hidden="true"></div>
+                </section>
+
+                <section class="card">
+                    <div class="kv"><span>Nonces computed</span><span id="miner-nonces">0</span></div>
+                    <div class="kv"><span>Blocks found this session</span><span id="miner-found">0</span></div>
+                    <div class="kv"><span>Network difficulty</span><span id="miner-diff">—</span></div>
+                    <div class="kv"><span>Chain height</span><span id="miner-height">—</span></div>
+                </section>
+            </div>
+        </main>
+
+        <!-- EXPLORER -->
+        <main class="content view" id="view-explorer">
+            <section class="card">
+                <div class="card-head">
+                    <h2>Latest blocks</h2>
+                    <span class="sub">Select a block to inspect it</span>
+                </div>
+                <div class="chain" id="explorer-blocks"></div>
+            </section>
+        </main>
+
+        <!-- NODE -->
+        <main class="content view" id="view-node">
+            <section class="card">
+                <p class="label">Node identity</p>
+                <div class="row" style="align-items:flex-start;">
+                    <div class="lattice" id="node-lattice" style="width:120px;" aria-hidden="true"></div>
+                    <p class="addr" id="node-address" style="flex:1; min-width:0;">Loading…</p>
+                </div>
+            </section>
+
+            <section class="card">
+                <h2>Network</h2>
+                <div class="kv"><span>Chain tip</span><span class="addr" id="node-tip">—</span></div>
+                <div class="kv"><span>Mempool</span><span id="node-mempool">0 transactions</span></div>
+                <div class="kv"><span>P2P listen address</span><span class="addr" id="node-p2p">—</span></div>
+            </section>
+
+            <section class="card">
+                <h2>Connect to a peer</h2>
+                <p class="sub">Use this when mDNS can't find the other node on your network.</p>
+                <div class="row">
+                    <input type="text" class="input" id="peer-addr" placeholder="/ip4/192.168.1.5/tcp/51234/p2p/…" autocomplete="off" spellcheck="false" style="flex:1; min-width:240px;">
+                    <button class="btn primary" id="btn-dial">Connect</button>
+                </div>
+                <p class="err" id="dial-err" role="alert"></p>
+            </section>
+        </main>
+    </div>
+</div>
+
+<!-- BLOCK INSPECTOR -->
+<div class="modal-overlay" id="block-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-card">
+        <div class="modal-header">
+            <h2 id="modal-title">Block</h2>
+            <button class="close-btn" id="modal-close" aria-label="Close">&times;</button>
+        </div>
+        <div id="modal-body"></div>
+    </div>
+</div>
+
+<div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+
+<script>
+    const $ = id => document.getElementById(id);
+
+    /* ---------- HELPERS ---------- */
+
+    // Lattice glyph: a 5x5 point grid. Each bit of the hex string decides whether
+    // one neighbouring pair of points is joined, so each hash gets its own shape.
+    function latticeSVG(hex) {
+        if (!hex || !/^[0-9a-f]+$/i.test(hex)) return '';
+        const bits = [];
+        for (const ch of hex.toLowerCase()) {
+            const v = parseInt(ch, 16);
+            for (let k = 3; k >= 0; k--) bits.push((v >> k) & 1);
+        }
+        const pos = i => 20 + i * 20;
+        const touched = new Array(25).fill(false);
+        let edges = '', i = 0;
+        for (let y = 0; y < 5; y++) {
+            for (let x = 0; x < 4; x++) {
+                if (bits[i++]) {
+                    edges += `<line x1="${pos(x)}" y1="${pos(y)}" x2="${pos(x + 1)}" y2="${pos(y)}"/>`;
+                    touched[y * 5 + x] = touched[y * 5 + x + 1] = true;
+                }
+            }
+        }
+        for (let y = 0; y < 4; y++) {
+            for (let x = 0; x < 5; x++) {
+                if (bits[i++]) {
+                    edges += `<line x1="${pos(x)}" y1="${pos(y)}" x2="${pos(x)}" y2="${pos(y + 1)}"/>`;
+                    touched[y * 5 + x] = touched[(y + 1) * 5 + x] = true;
+                }
+            }
+        }
+        let nodes = '';
+        for (let y = 0; y < 5; y++) for (let x = 0; x < 5; x++) {
+            const live = touched[y * 5 + x];
+            nodes += `<circle class="node${live ? ' live' : ''}" cx="${pos(x)}" cy="${pos(y)}" r="${live ? 4 : 2.5}"/>`;
+        }
+        return `<svg viewBox="0 0 120 120" aria-hidden="true"><g class="edges">${edges}</g>${nodes}</svg>`;
+    }
+
+    function shortHash(h) { return h ? `${h.slice(0, 10)}…${h.slice(-8)}` : '—'; }
+    function fmt(n) { return Number(n || 0).toLocaleString(); }
+
+    function toast(message, kind = '') {
+        const el = document.createElement('div');
+        el.className = `toast ${kind}`;
+        el.textContent = message;
+        $('toasts').appendChild(el);
+        setTimeout(() => {
+            el.classList.add('out');
+            setTimeout(() => el.remove(), 260);
+        }, 4000);
+    }
+
+    async function invoke(cmd, args = {}) {
+        if (window.__TAURI_INTERNALS__) {
+            return window.__TAURI_INTERNALS__.invoke(cmd, args);
+        }
+        console.warn('Tauri IPC missing. Run inside the desktop app.');
+        return null;
+    }
+
+    /* ---------- NAVIGATION ---------- */
+    const navBtns = document.querySelectorAll('.nav-btn');
+    const views = document.querySelectorAll('.view');
+    navBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+            navBtns.forEach(b => { b.classList.remove('active'); b.removeAttribute('aria-current'); });
+            views.forEach(v => v.classList.remove('active'));
+            btn.classList.add('active');
+            btn.setAttribute('aria-current', 'page');
+            $(btn.dataset.target).classList.add('active');
+            if (btn.dataset.target === 'view-explorer') pollExplorer(true);
+            if (btn.dataset.target === 'view-wallet') pollTransactions();
+        });
+    });
+
+    /* ---------- AUTH ---------- */
+    let walletExists = false;
+    let unlocked = false;
+
+    $('auth-lattice').innerHTML = latticeSVG('8f3a9c2e51d07b6f4a2e9c85d1b7f03e6a4c9d2f8b1e7a5c0d3f9b6e2a8c4d17');
+
+    async function initAuth() {
+        try {
+            walletExists = await invoke('check_wallet_exists');
+            if (walletExists) {
+                $('auth-title').textContent = 'Unlock your wallet';
+                $('auth-subtitle').textContent = 'Enter your password to decrypt your keys in memory.';
+                $('btn-auth').textContent = 'Unlock';
+                $('auth-password').setAttribute('autocomplete', 'current-password');
+            } else {
+                $('auth-title').textContent = 'Create your wallet';
+                $('auth-subtitle').textContent = 'Choose a password to encrypt the keys for your new wallet.';
+                $('btn-auth').textContent = 'Create wallet';
+                $('auth-password').setAttribute('autocomplete', 'new-password');
+            }
+            $('auth-password').focus();
+        } catch (e) {
+            console.error(e);
+            $('auth-subtitle').textContent = 'Could not reach the node.';
+        }
+    }
+
+    async function submitAuth() {
+        const password = $('auth-password').value;
+        const errEl = $('auth-error');
+        errEl.textContent = '';
+        if (!password) { errEl.textContent = 'Enter a password to continue.'; return; }
+
+        const btn = $('btn-auth');
+        btn.disabled = true;
+        try {
+            if (!walletExists) {
+                await invoke('create_wallet', { password });
+            }
+            await invoke('unlock_wallet', { password });
+            unlocked = true;
+            const overlay = $('auth-overlay');
+            overlay.classList.add('leaving');
+            setTimeout(() => { overlay.classList.remove('active', 'leaving'); }, 350);
+            $('auth-password').value = '';
+            pollNodeStatus();
+        } catch (e) {
+            errEl.textContent = typeof e === 'string' ? e : 'Could not unlock the wallet.';
+        } finally {
+            btn.disabled = false;
+        }
+    }
+
+    $('btn-auth').addEventListener('click', submitAuth);
+    $('auth-password').addEventListener('keydown', e => { if (e.key === 'Enter') submitAuth(); });
+    initAuth();
+
+    /* ---------- NODE STATUS + MINER ---------- */
+    let lastAddress = null;
+    let lastNonces = null;
+    let lastPollTime = null;
+    const rates = new Array(40).fill(0);
+    let lastMiningState = null;
+
+    function setMiningUI(on) {
+        const btn = $('btn-mine-toggle');
+        btn.setAttribute('aria-pressed', String(on));
+        btn.textContent = on ? 'Stop mining' : 'Start mining';
+        lastMiningState = on;
+    }
+
+    function renderRates() {
+        const max = Math.max(1, ...rates);
+        $('miner-spark').innerHTML = rates
+            .map(r => `<i style="height:${Math.max(2, (r / max) * 100)}%"></i>`).join('');
+    }
+
+    async function pollNodeStatus() {
+        try {
+            const status = await invoke('get_node_status');
+            if (!status) return;
+
+            $('status-height').textContent = `#${fmt(status.height)}`;
+            $('miner-height').textContent = `#${fmt(status.height)}`;
+            $('miner-diff').textContent = fmt(status.difficulty);
+
+            if (status.locked) {
+                $('status-sync-text').textContent = 'Locked';
+                $('status-sync').className = 'pill idle';
+                $('side-status').textContent = 'Locked';
+                $('side-foot').classList.remove('on');
+                return;
+            }
+
+            unlocked = true;
+            const peers = status.peer_count || 0;
+            $('status-peers').textContent = fmt(peers);
+            $('side-status').textContent = peers > 0 ? `Connected to ${peers} ${peers === 1 ? 'peer' : 'peers'}` : 'Solo node';
+            $('side-foot').classList.toggle('on', peers > 0);
+            $('status-sync-text').textContent = peers > 0 ? 'Connected' : 'Solo node';
+            $('status-sync').className = peers > 0 ? 'pill ok' : 'pill ember';
+
+            if (status.address !== lastAddress) {
+                lastAddress = status.address;
+                $('wallet-address').textContent = status.address;
+                $('wallet-lattice').innerHTML = latticeSVG(status.address);
+                $('node-lattice').innerHTML = latticeSVG(status.address);
+                $('node-address').textContent = status.address;
+            }
+
+            $('wallet-spendable').innerHTML = `${fmt(status.spendable)} <small>SUD</small>`;
+            $('wallet-maturing').innerHTML = `${fmt(status.maturing)} <small>SUD</small>`;
+            $('hero').classList.toggle('pending', status.maturing > 0);
+
+            // Real progress from the node: confirmations left on the nearest reward.
+            const pending = status.maturing_outputs || [];
+            if (pending.length) {
+                const left = Math.min(...pending.map(o => Math.max(0, o.required - o.confirmations)));
+                $('maturity-note').textContent =
+                    `Next reward becomes spendable in ${left} ${left === 1 ? 'block' : 'blocks'}.`;
+            } else {
+                $('maturity-note').textContent = 'No rewards are waiting for confirmations.';
+            }
+
+            $('miner-nonces').textContent = fmt(status.nonces);
+            $('miner-found').textContent = fmt(status.blocks_found);
+
+            // Measured hash rate from the nonce counter, not a random animation.
+            const now = performance.now();
+            let rate = 0;
+            if (status.is_mining && lastNonces !== null && lastPollTime !== null && status.nonces >= lastNonces) {
+                rate = (status.nonces - lastNonces) / ((now - lastPollTime) / 1000);
+            }
+            lastNonces = status.nonces;
+            lastPollTime = now;
+            rates.push(rate); rates.shift();
+            $('miner-rate').textContent = fmt(Math.round(rate));
+            renderRates();
+
+            if (lastMiningState !== status.is_mining) setMiningUI(status.is_mining);
+
+            $('node-tip').textContent = shortHash(status.tip_hash);
+            $('node-tip').title = status.tip_hash;
+            $('node-mempool').textContent = `${fmt(status.mempool_count)} transactions`;
+            $('node-p2p').textContent = status.p2p_address;
+        } catch (e) {
+            console.error('Failed to fetch node status:', e);
+        }
+    }
+    setInterval(pollNodeStatus, 2000);
+    pollNodeStatus();
+
+    $('btn-mine-toggle').addEventListener('click', async () => {
+        if (!unlocked) { toast('Unlock your wallet to start mining.', 'err'); return; }
+        try {
+            const on = await invoke('toggle_mining');
+            setMiningUI(!!on);
+        } catch (err) {
+            toast(`Could not change mining: ${err}`, 'err');
+        }
+    });
+
+    /* ---------- EXPLORER ---------- */
+    let explorerKey = '';
+    let seenHeights = null;
+
+    async function pollExplorer(force = false) {
+        if (!$('view-explorer').classList.contains('active') && !force) return;
+        try {
+            const blocks = await invoke('get_chain_explorer');
+            if (!blocks || blocks.length === 0) return;
+
+            const key = `${blocks[0].height}:${blocks.length}`;
+            if (key === explorerKey && !force) return;
+            explorerKey = key;
+
+            const firstLoad = seenHeights === null;
+            const fresh = new Set(blocks.map(b => b.height));
+            const newOnes = firstLoad ? new Set() : new Set([...fresh].filter(h => !seenHeights.has(h)));
+            seenHeights = fresh;
+
+            $('explorer-blocks').innerHTML = blocks.map(b => `
+                <button class="chain-item${newOnes.has(b.height) ? ' is-new' : ''}" data-height="${b.height}">
+                    <span class="chain-node" aria-hidden="true"></span>
+                    <span class="chain-lattice lattice">${latticeSVG(b.hash)}</span>
+                    <span class="chain-main">
+                        <span class="chain-title">Block #${fmt(b.height)}</span>
+                        <span class="addr-sm">${shortHash(b.hash)}</span>
+                        <span class="sub">${b.tx_count} ${b.tx_count === 1 ? 'transaction' : 'transactions'} · difficulty ${b.difficulty} · ${new Date(Number(b.timestamp)).toLocaleString()}</span>
+                    </span>
+                </button>`).join('');
+
+            document.querySelectorAll('.chain-item').forEach(row => {
+                row.addEventListener('click', () => openBlockModal(Number(row.dataset.height)));
+            });
+        } catch (e) {
+            console.error('Failed to fetch explorer data:', e);
+        }
+    }
+    setInterval(() => pollExplorer(false), 2000);
+
+    async function openBlockModal(height) {
+        try {
+            const data = await invoke('get_block_details', { height });
+            $('modal-title').textContent = `Block #${fmt(data.height)}`;
+
+            let html = `
+                <div class="modal-meta">
+                    <div class="kv"><span>Hash</span><span class="addr">${data.hash}</span></div>
+                    <div class="kv"><span>Merkle root</span><span class="addr">${data.merkle_root}</span></div>
+                    <div class="kv"><span>Nonce · difficulty · time</span><span>${fmt(data.nonce)} · ${data.difficulty} · ${new Date(Number(data.timestamp)).toLocaleString()}</span></div>
+                </div>
+                <h3 style="margin:18px 0 4px;">Transactions (${data.transactions.length})</h3>`;
+
+            data.transactions.forEach((tx, idx) => {
+                html += `
+                    <div class="tx-card">
+                        <div class="tx-card-head">
+                            <strong>Transaction ${idx} ${tx.is_coinbase ? '<span class="tag reward">Coinbase</span>' : ''}</strong>
+                            <span class="addr-sm" title="${tx.tx_hash}">${shortHash(tx.tx_hash)}</span>
+                        </div>`;
+
+                if (!tx.is_coinbase) {
+                    html += `<p class="sub">Inputs and ML-DSA-44 signatures</p>`;
+                    tx.inputs.forEach((inp, i) => {
+                        html += `
+                            <div>
+                                <span class="sub">Input ${i} · ${shortHash(inp.prev_tx_hash)} #${inp.output_index}</span>
+                                <div class="sig-box">Public key: ${inp.public_key}</div>
+                                <div class="sig-box">Signature: ${inp.signature}</div>
+                            </div>`;
+                    });
+                }
+
+                html += `<p class="sub">Outputs</p>`;
+                tx.outputs.forEach((out, o) => {
+                    html += `<div class="kv" style="padding:8px 0;"><span>Output ${o}</span><span><strong>${fmt(out.amount)} SUD</strong> → <span class="addr-sm">${shortHash(out.recipient)}</span></span></div>`;
+                });
+                html += `</div>`;
+            });
+
+            $('modal-body').innerHTML = html;
+            $('block-modal').classList.add('active');
+            $('modal-close').focus();
+        } catch (e) {
+            toast(`Could not load block: ${e}`, 'err');
+        }
+    }
+
+    function closeModal() { $('block-modal').classList.remove('active'); }
+    $('modal-close').addEventListener('click', closeModal);
+    $('block-modal').addEventListener('click', e => { if (e.target.id === 'block-modal') closeModal(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+
+    /* ---------- WALLET ACTIVITY ---------- */
+    let lastTxKey = '';
+    async function pollTransactions() {
+        if (!$('view-wallet').classList.contains('active')) return;
+        try {
+            const txs = await invoke('get_wallet_transactions');
+            if (!txs) return;
+            const key = txs.length + ':' + (txs[0] ? txs[0].tx_hash : '');
+            if (key === lastTxKey) return;
+            lastTxKey = key;
+
+            const tbody = $('tx-table-body');
+            if (txs.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="4" class="sub" style="text-align:center; padding:28px;">No transactions yet. Mining rewards and transfers appear here.</td></tr>`;
+                return;
+            }
+
+            const tagClass = t => t === 'Outgoing' ? 'out' : t === 'Coinbase Reward' ? 'reward' : 'in';
+            tbody.innerHTML = txs.map(tx => {
+                const outgoing = tx.type === 'Outgoing';
+                return `
+                    <tr>
+                        <td><span class="tag ${tagClass(tx.type)}">${tx.type}</span></td>
+                        <td>#${fmt(tx.block_height)}</td>
+                        <td><span class="addr-sm" title="${tx.tx_hash}">${shortHash(tx.tx_hash)}</span></td>
+                        <td class="amt ${outgoing ? 'out' : 'in'}">${outgoing ? '−' : '+'}${fmt(tx.amount)} SUD</td>
+                    </tr>`;
+            }).join('');
+        } catch (e) {
+            console.error('Failed to fetch transaction history:', e);
+        }
+    }
+    setInterval(pollTransactions, 2000);
+
+    /* ---------- SEND ---------- */
+    $('btn-send').addEventListener('click', async () => {
+        const to = $('send-to').value.trim();
+        const amount = parseInt($('send-amount').value, 10);
+        const fee = parseInt($('send-fee').value, 10) || 0;
+        const errEl = $('send-err');
+        const btn = $('btn-send');
+        errEl.textContent = '';
+
+        if (!unlocked) { errEl.textContent = 'Unlock your wallet first.'; return; }
+        if (!/^[0-9a-fA-F]{64}$/.test(to)) { errEl.textContent = 'Recipient must be a 64-character hex address.'; return; }
+        if (isNaN(amount) || amount <= 0) { errEl.textContent = 'Enter an amount greater than zero.'; return; }
+
+        btn.disabled = true;
+        btn.textContent = 'Signing…';
+        try {
+            const txId = await invoke('send_transaction', { to, amount, fee });
+            toast(`Sent ${fmt(amount)} SUD. Transaction ${shortHash(txId)} is in the mempool.`, 'ok');
+            $('send-to').value = '';
+            $('send-amount').value = '';
+            lastTxKey = '';
+            pollTransactions();
+        } catch (e) {
+            errEl.textContent = typeof e === 'string' ? e : 'Could not send the transaction.';
+        } finally {
+            btn.disabled = false;
+            btn.textContent = 'Sign and send';
+        }
+    });
+
+    /* ---------- PEER CONNECT ---------- */
+    $('btn-dial').addEventListener('click', async () => {
+        const addr = $('peer-addr').value.trim();
+        const errEl = $('dial-err');
+        errEl.textContent = '';
+        if (!addr) { errEl.textContent = 'Enter a multiaddress, for example /ip4/192.168.1.5/tcp/51234.'; return; }
+        try {
+            await invoke('dial_peer', { peerAddr: addr });
+            $('peer-addr').value = '';
+            toast('Connection request sent.', 'ok');
+        } catch (e) {
+            errEl.textContent = typeof e === 'string' ? e : 'Could not dial that address.';
+        }
+    });
+</script>
+</body>
+</html>

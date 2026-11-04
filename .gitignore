@@ -1,0 +1,17 @@
+# Rust/Tauri Build Artifacts
+/target/
+/src-tauri/target/
+Cargo.lock
+
+# Blockchain Data & Private Keys (CRITICAL)
+blockchain_data/
+wallet.key
+wallet.json
+.sud_chain/
+
+# OS / Editor Files
+.vscode/
+*.rs.bk
+.DS_Store
+
+.idea/
