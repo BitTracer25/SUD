@@ -352,7 +352,7 @@
         <div id="auth-lattice" class="lattice" aria-hidden="true"></div>
         <div class="card auth-card">
             <div class="brand" aria-hidden="true">
-                <svg viewBox="0 0 26 26"><path d="M4 6 L13 13 L22 6 M4 20 L13 13 L22 20" fill="none" stroke="#7aa2ff" stroke-width="1.6"/><circle cx="4" cy="6" r="2.4" fill="#7aa2ff"/><circle cx="22" cy="6" r="2.4" fill="#7aa2ff"/><circle cx="4" cy="20" r="2.4" fill="#7aa2ff"/><circle cx="22" cy="20" r="2.4" fill="#ff8a3d"/><circle cx="13" cy="13" r="3" fill="#ff8a3d"/></svg>
+                <svg viewBox="0 0 120 120" aria-hidden="true" class="brand-mark"><rect width="120" height="120" rx="24" fill="#FF8A3D"/><path d="M43 26 L60 43 L43 60 L26 43 Z" fill="#0C1120"/><path d="M77 26 L94 43 L77 60 L60 43 Z" fill="#0C1120"/><path d="M43 60 L60 77 L43 94 L26 77 Z" fill="#0C1120"/></svg>
                 <span>SUD Chain</span>
             </div>
             <h2 id="auth-title">Create your wallet</h2>
@@ -366,7 +366,7 @@
     <!-- SIDEBAR -->
     <aside class="side">
         <div class="brand">
-            <svg viewBox="0 0 26 26" aria-hidden="true"><path d="M4 6 L13 13 L22 6 M4 20 L13 13 L22 20" fill="none" stroke="#7aa2ff" stroke-width="1.6"/><circle cx="4" cy="6" r="2.4" fill="#7aa2ff"/><circle cx="22" cy="6" r="2.4" fill="#7aa2ff"/><circle cx="4" cy="20" r="2.4" fill="#7aa2ff"/><circle cx="22" cy="20" r="2.4" fill="#ff8a3d"/><circle cx="13" cy="13" r="3" fill="#ff8a3d"/></svg>
+            <svg viewBox="0 0 120 120" aria-hidden="true" class="brand-mark"><rect width="120" height="120" rx="24" fill="#FF8A3D"/><path d="M43 26 L60 43 L43 60 L26 43 Z" fill="#0C1120"/><path d="M77 26 L94 43 L77 60 L60 43 Z" fill="#0C1120"/><path d="M43 60 L60 77 L43 94 L26 77 Z" fill="#0C1120"/></svg>
             <span>SUD Chain</span>
         </div>
         <nav class="nav" aria-label="Sections">
@@ -410,7 +410,7 @@
             </section>
 
             <section class="card">
-                <div class="card-head"><h2>Send SUD</h2><span class="sub">Signed with ML-DSA-44 on this device</span></div>
+                <div class="card-head"><h2>Send SUD</h2><span class="sub">Signed with Falcon-512 on this device</span></div>
                 <div class="form-grid">
                     <label class="span-2">Recipient address
                         <input type="text" class="input" id="send-to" placeholder="64 hex characters" autocomplete="off" spellcheck="false">
@@ -827,7 +827,7 @@
                         </div>`;
 
                 if (!tx.is_coinbase) {
-                    html += `<p class="sub">Inputs and ML-DSA-44 signatures</p>`;
+                    html += `<p class="sub">Inputs and Falcon-512 signatures</p>`;
                     tx.inputs.forEach((inp, i) => {
                         html += `
                             <div>

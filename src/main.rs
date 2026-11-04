@@ -62,7 +62,7 @@ fn apply_block_to_state(chain: &mut blockchain::Blockchain, block: block::Block)
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("========================================================");
     println!("       POST-QUANTUM BLOCKCHAIN DECENTRALIZED NODE       ");
-    println!("       NIST ML-DSA-44 Lattice Cryptography + BLAKE3     ");
+    println!("       NIST Falcon-512 Lattice Cryptography + BLAKE3   ");
     println!("========================================================\n");
 
     let args: Vec<String> = env::args().collect();
@@ -439,7 +439,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                                         let height_embedded = u64::from_le_bytes(input.prev_tx_hash[..8].try_into().unwrap());
                                         println!("    Coinbase Tag: Embedded Block Height #{}", height_embedded);
                                     } else {
-                                        println!("    Public Key:  ({} bytes) [Lattice ML-DSA-44 PK]", input.public_key.len());
+                                        println!("    Public Key:  ({} bytes) [Lattice Falcon-512 PK]", input.public_key.len());
                                         println!("                 Prefix: {}...{}",
                                             hex::encode(&input.public_key[..16]),
                                             hex::encode(&input.public_key[input.public_key.len() - 16..])
@@ -447,7 +447,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                                         let derived_addr = blake3::hash(&input.public_key);
                                         println!("    Signer Addr: {}", hex::encode(derived_addr.as_bytes()));
 
-                                        println!("    Signature:   ({} bytes) [NIST FIPS 204 Lattice Sig]", input.signature.len());
+                                        println!("    Signature:   ({} bytes) [Falcon-512 Signature]", input.signature.len());
                                         println!("                 Raw Signature (first 64 bytes):");
                                         println!("                 {}", hex::encode(&input.signature[..64]));
                                         println!("                 Raw Signature (last 64 bytes):");
@@ -607,7 +607,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                                             match c.try_reorganize(candidate_chain) {
                                                 Ok(orphaned) => {
                                                     let height = c.chain.len() as u64;
-                                                    let mut mp = mempool.lock().unwrap();
                                                     for tx in orphaned {
                                                         let _ = mp.add_transaction(tx, &c.ledger, height);
                                                     }
@@ -626,8 +625,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                     SwarmEvent::Behaviour(AppEvent::Gossipsub(GossipEvent::Message { message, .. })) => {
                         match bincode::deserialize::<NetworkMessage>(&message.data) {
                             Ok(NetworkMessage::NewTransaction(tx)) => {
-                                let mut mp = mempool.lock().unwrap();
                                 let c = chain.lock().unwrap();
+                                let mut mp = mempool.lock().unwrap();
                                 let height = c.chain.len() as u64;
                                 match mp.add_transaction(tx, &c.ledger, height) {
                                     Ok(_) => {

@@ -6,8 +6,8 @@ use std::collections::HashMap;
 /// Minimum blocks required before a coinbase output can be spent
 pub const COINBASE_MATURITY: u64 = 10;
 
-/// Height from which coinbase maturity is strictly enforced (prior historical blocks are grandfathered)
-pub const COINBASE_MATURITY_ACTIVATION_HEIGHT: u64 = 540;
+/// Height from which coinbase maturity is enforced (0 = from the first block)
+pub const COINBASE_MATURITY_ACTIVATION_HEIGHT: u64 = 0;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Utxo {
@@ -23,8 +23,7 @@ pub struct UtxoLedger {
 
 /// Whether `utxo` can be spent in a block at `height`.
 ///
-/// Coinbase outputs need COINBASE_MATURITY confirmations, but the rule only applies
-/// from COINBASE_MATURITY_ACTIVATION_HEIGHT onward; earlier blocks are grandfathered.
+/// Coinbase outputs need COINBASE_MATURITY confirmations from the first block onward.
 /// Every part of the node that decides spendability should call this function.
 pub fn is_spendable(utxo: &Utxo, height: u64) -> bool {
     if !utxo.is_coinbase || height < COINBASE_MATURITY_ACTIVATION_HEIGHT {
@@ -115,12 +114,12 @@ impl UtxoLedger {
                 ));
             }
 
-            // 2. Post-quantum ML-DSA-44 address derivation and signature check
+            // 2. Post-quantum Falcon-512 address derivation and signature check
             let pk_bytes: &[u8; PUBLIC_KEY_LEN] = input
                 .public_key
                 .as_slice()
                 .try_into()
-                .map_err(|_| format!("Input #{} public key length is invalid for ML-DSA-44", input_idx))?;
+                .map_err(|_| format!("Input #{} public key length is invalid for Falcon-512", input_idx))?;
 
             let derived_addr = crypto::derive_address(pk_bytes);
 
@@ -208,9 +207,11 @@ mod tests {
     }
 
     #[test]
-    fn coinbase_is_grandfathered_before_activation_height() {
-        let h = COINBASE_MATURITY_ACTIVATION_HEIGHT - 1;
-        assert!(is_spendable(&utxo(true, h), h));
+    fn coinbase_is_locked_from_the_first_block() {
+        let u = utxo(true, 0);
+        assert!(!is_spendable(&u, 0));
+        assert!(!is_spendable(&u, COINBASE_MATURITY - 1));
+        assert!(is_spendable(&u, COINBASE_MATURITY));
     }
 
     #[test]

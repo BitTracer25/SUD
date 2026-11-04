@@ -1,5 +1,4 @@
-use fips204::ml_dsa_44;
-use fips204::traits::{KeyGen, SerDes, Signer};
+use pqc_wallet::crypto as pq;
 use pqc_wallet::crypto::{PUBLIC_KEY_LEN, SECRET_KEY_LEN};
 use pqc_wallet::keystore::{
     decrypt_secret_key, encrypt_secret_key, load_keystore, save_keystore, EncryptedKeystore,
@@ -33,11 +32,10 @@ fn sign_transaction(
     sk_bytes: &[u8; SECRET_KEY_LEN],
     pk_bytes: &[u8; PUBLIC_KEY_LEN],
 ) {
-    let sk = ml_dsa_44::PrivateKey::try_from_bytes(*sk_bytes).expect("Invalid secret key");
     for i in 0..selected_count {
         let signing_data = tx.get_signing_data(i);
-        let sig = sk.try_sign(&signing_data, b"").expect("Signing failed");
-        tx.inputs[i].signature = sig.to_vec();
+        let sig = pq::sign_message(&signing_data, sk_bytes);
+        tx.inputs[i].signature = sig;
         tx.inputs[i].public_key = pk_bytes.to_vec();
     }
 }
@@ -77,10 +75,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 return Ok(());
             }
 
-            println!("Deriving ML-DSA-44 post-quantum keypair and Argon2id hash...");
-            let (pk, sk) = ml_dsa_44::KG::try_keygen().expect("Failed to generate keypair");
-            let pk_bytes: [u8; PUBLIC_KEY_LEN] = pk.into_bytes();
-            let sk_bytes: [u8; SECRET_KEY_LEN] = sk.into_bytes();
+            println!("Deriving Falcon-512 post-quantum keypair and Argon2id hash...");
+            let kp = pq::generate_keypair();
+            let pk_bytes: [u8; PUBLIC_KEY_LEN] = kp.public_key;
+            let sk_bytes: [u8; SECRET_KEY_LEN] = kp.secret_key;
             let address = *blake3::hash(&pk_bytes).as_bytes();
 
             let (ciphertext, salt, nonce) = encrypt_secret_key(&password, &sk_bytes)?;
@@ -268,7 +266,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
             let mut tx = Transaction { inputs, outputs };
 
-            // 3. Sign inputs with unlocked ML-DSA-44 key
+            // 3. Sign inputs with unlocked Falcon-512 key
             sign_transaction(&mut tx, selected_inputs.len(), &sk_bytes, &pk_bytes);
 
             // 4. Submit transaction via RPC

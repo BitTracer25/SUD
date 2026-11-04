@@ -456,13 +456,73 @@ fn main() {
         miner_address: Arc::new(Mutex::new([0u8; 32])),
     };
 
+    let setup_cancel = Arc::clone(&app_state.miner_ctrl.cancel_token);
     let setup_chain = Arc::clone(&chain);
     let setup_mempool = Arc::clone(&mempool);
     let setup_p2p_addr = Arc::clone(&p2p_listen_addr);
     let setup_peer_count = Arc::clone(&peer_count);
 
     tauri::Builder::default()
-        .setup(move |_app| {
+        .setup(move |app| {
+            // Use the SUD logo for the main window's title bar and taskbar.
+            use tauri::Manager;
+            if let Some(window) = app.get_webview_window("main") {
+                window.set_icon(tauri::include_image!("icons/icon.png"))?;
+            }
+
+            // Closing the window hides it instead of quitting, so the node keeps
+            // syncing and mining in the background.
+            if let Some(window) = app.get_webview_window("main") {
+                let hide_target = window.clone();
+                window.on_window_event(move |event| {
+                    if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                        api.prevent_close();
+                        let _ = hide_target.hide();
+                    }
+                });
+            }
+
+            // System tray: left-click toggles the window, the menu has Show and Quit.
+            let show_item = tauri::menu::MenuItem::with_id(app, "show", "Show SUD Chain", true, None::<&str>)?;
+            let quit_item = tauri::menu::MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
+            let tray_menu = tauri::menu::Menu::with_items(app, &[&show_item, &quit_item])?;
+            let tray_icon = tauri::include_image!("icons/icon.png");
+
+            tauri::tray::TrayIconBuilder::with_id("sud-tray")
+                .icon(tray_icon)
+                .tooltip("SUD Chain (node running)")
+                .menu(&tray_menu)
+                .show_menu_on_left_click(false)
+                .on_menu_event(|app, event| match event.id().as_ref() {
+                    "show" => {
+                        if let Some(w) = app.get_webview_window("main") {
+                            let _ = w.show();
+                            let _ = w.set_focus();
+                        }
+                    }
+                    "quit" => app.exit(0),
+                    _ => {}
+                })
+                .on_tray_icon_event(|tray, event| {
+                    if let tauri::tray::TrayIconEvent::Click {
+                        button: tauri::tray::MouseButton::Left,
+                        button_state: tauri::tray::MouseButtonState::Up,
+                        ..
+                    } = event
+                    {
+                        let app = tray.app_handle();
+                        if let Some(w) = app.get_webview_window("main") {
+                            if w.is_visible().unwrap_or(false) {
+                                let _ = w.hide();
+                            } else {
+                                let _ = w.show();
+                                let _ = w.set_focus();
+                            }
+                        }
+                    }
+                })
+                .build(app)?;
+
             tauri::async_runtime::spawn(async move {
                 let mut p2p = match P2PNode::new().await {
                     Ok(node) => node,
@@ -475,6 +535,11 @@ fn main() {
                         Some(block) = block_rx.recv() => {
                             let mut c = setup_chain.lock().unwrap();
                             let mut mp = setup_mempool.lock().unwrap();
+
+                            if block.header.prev_block_hash != c.get_latest_block_hash() {
+                                println!("[MINER] Discarded stale block mined on an old tip");
+                                continue;
+                            }
 
                             let block_height = c.chain.len() as u64;
 
@@ -494,6 +559,7 @@ fn main() {
 
                             let _ = p2p.broadcast_block(&block);
                             c.chain.push(block);
+                            setup_cancel.fetch_add(1, Ordering::SeqCst);
 
                             println!("[P2P] Block #{} gossiped to network!", block_height);
                         },
@@ -569,6 +635,7 @@ fn main() {
                                                             }
                                                             let _ = c.store.write_block(&block);
                                                             c.chain.push(block);
+                                                            setup_cancel.fetch_add(1, Ordering::SeqCst);
                                                             println!("[IBD] Synced Historical Block #{}!", block_height);
                                                         }
                                                     }
@@ -583,6 +650,7 @@ fn main() {
                                                     } else {
                                                         match c.try_reorganize(response.blocks) {
                                                             Ok(orphaned) => {
+                                                                setup_cancel.fetch_add(1, Ordering::SeqCst);
                                                                 let height = c.chain.len() as u64;
                                                                 for tx in orphaned {
                                                                     let _ = mp.add_transaction(tx, &c.ledger, height);
@@ -600,8 +668,8 @@ fn main() {
                                 SwarmEvent::Behaviour(AppEvent::Gossipsub(GossipEvent::Message { message, .. })) => {
                                     match bincode::deserialize::<NetworkMessage>(&message.data) {
                                         Ok(NetworkMessage::NewTransaction(tx)) => {
-                                            let mut mp = setup_mempool.lock().unwrap();
                                             let c = setup_chain.lock().unwrap();
+                                            let mut mp = setup_mempool.lock().unwrap();
                                             let _ = mp.add_transaction(tx, &c.ledger, c.chain.len() as u64);
                                         },
                                         Ok(NetworkMessage::NewBlock(block)) => {
@@ -623,6 +691,7 @@ fn main() {
                                                 }
                                                 let _ = c.store.write_block(&block);
                                                 c.chain.push(block);
+                                                setup_cancel.fetch_add(1, Ordering::SeqCst);
                                                 println!("[P2P] Appended New Network Block #{}", block_height);
                                             } else if block.verify_pow() {
                                                 println!("[P2P] Fork detected via Gossipsub! Requesting full chain sync from peer...");

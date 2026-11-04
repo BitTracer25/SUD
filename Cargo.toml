@@ -1,6 +1,6 @@
 [package]
 name = "pqc_wallet"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 
 # Standalone binary definitions
@@ -14,8 +14,9 @@ path = "src/bin/pqc_cli.rs"
 
 [dependencies]
 # --- Post-Quantum & Classical Cryptography ---
-# Official NIST FIPS 204 ML-DSA-44 (Dilithium2) lattice-based digital signatures
-fips204 = "0.5.0"
+# Falcon-512 (NIST FN-DSA family) lattice-based signatures: small keys and signatures
+pqcrypto-falcon = "0.4"
+pqcrypto-traits = "0.3"
 # High-speed cryptographic hash function for wallet addresses & Merkle trees
 blake3 = "1.8.7"
 # Cryptographically secure random number generation

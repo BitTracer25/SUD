@@ -2,10 +2,10 @@
 
 [![Rust](https://img.shields.io/badge/Rust-1.90+-orange.svg)](https://www.rust-lang.org/)
 [![Tauri](https://img.shields.io/badge/Tauri-2-blue.svg)](https://tauri.app/)
-[![Crypto](https://img.shields.io/badge/Crypto-ML--DSA--44-success.svg)](https://csrc.nist.gov/pubs/fips/204/final)
+[![Crypto](https://img.shields.io/badge/Crypto-Falcon--512-success.svg)](https://csrc.nist.gov/pubs/fips/204/final)
 [![Network](https://img.shields.io/badge/Network-libp2p-purple.svg)](https://libp2p.io/)
 
-SUD-CHAIN is a Proof-of-Work blockchain written in Rust. Transactions are signed with the NIST FIPS 204 lattice-based signature scheme ML-DSA-44 (Dilithium2) instead of ECDSA, so signatures are not vulnerable to Shor's algorithm. Nodes talk to each other over libp2p.
+SUD-CHAIN is a Proof-of-Work blockchain written in Rust. Transactions are signed with the NIST-family lattice-based signature scheme Falcon-512 (FN-DSA) instead of ECDSA, so signatures are not vulnerable to Shor's algorithm. Nodes talk to each other over libp2p.
 
 The project ships in two forms:
 
@@ -16,7 +16,7 @@ The project ships in two forms:
 
 ## Features
 
-* **Post-quantum signatures:** ML-DSA-44 keys (1312-byte public, 2560-byte secret) and 2420-byte signatures.
+* **Post-quantum signatures:** Falcon-512 keys (897-byte public, 1281-byte secret) and signatures of about 650 to 660 bytes.
 * **Proof-of-Work consensus:** Nakamoto-style longest-chain rule with chain-work comparison, fork detection, and reorganization (`try_reorganize`). Orphaned transactions go back to the mempool.
 * **Difficulty adjustment:** Recalculated every 5 blocks against a 10-second target block time.
 * **UTXO ledger:** Bitcoin-style inputs and outputs. Coinbase rewards (50 SUD per block) are spendable only after 10 confirmations, enforced from height 540 onward.
@@ -30,13 +30,13 @@ The project ships in two forms:
 
 | Purpose | Algorithm | Notes |
 |---|---|---|
-| Transaction signatures | ML-DSA-44 (FIPS 204) | Via the `fips204` crate |
+| Transaction signatures | Falcon-512 (FN-DSA) | Via the `pqcrypto-falcon` crate |
 | Addresses | BLAKE3 hash of the public key | 32 bytes, hex-encoded |
 | Merkle roots, hashing | BLAKE3 | Via the `blake3` crate |
 | Keystore key derivation | Argon2id | Crate default parameters |
 | Keystore encryption | AES-256-GCM | 16-byte salt, 12-byte nonce |
 
-Each wallet address is the BLAKE3 hash of its ML-DSA-44 public key. Each input in a transaction carries its own signature and public key.
+Each wallet address is the BLAKE3 hash of its Falcon-512 public key. Each input in a transaction carries its own signature and public key.
 
 ---
 
@@ -53,9 +53,9 @@ Each wallet address is the BLAKE3 hash of its ML-DSA-44 public key. Each input i
 
 * **Rust 1.90 or newer.** The desktop crate sets `rust-version = "1.90"` and the project uses Rust edition 2024.
 * **Tauri system dependencies** for the desktop app:
-   * Linux: WebKit2GTK and the other packages listed in the [Tauri prerequisites](https://tauri.app/start/prerequisites/)
-   * Windows: Microsoft C++ Build Tools and WebView2
-   * macOS: Xcode Command Line Tools
+  * Linux: WebKit2GTK and the other packages listed in the [Tauri prerequisites](https://tauri.app/start/prerequisites/)
+  * Windows: Microsoft C++ Build Tools and WebView2
+  * macOS: Xcode Command Line Tools
 * **Tauri CLI** for building the desktop app: `cargo install tauri-cli --version "^2"`
 
 No Node.js or npm is required. The UI is a single static HTML file in `ui/`.
@@ -136,7 +136,7 @@ SYD/
 │   ├── bin/pqc_cli.rs      # Command-line wallet client
 │   ├── block.rs            # Block header, Merkle root, mining, PoW check
 │   ├── blockchain.rs       # Chain state, difficulty adjustment, reorg logic
-│   ├── crypto.rs           # ML-DSA-44 keygen/sign/verify, BLAKE3 addresses
+│   ├── crypto.rs           # Falcon-512 keygen/sign/verify, BLAKE3 addresses
 │   ├── keystore.rs         # Argon2id + AES-256-GCM wallet encryption
 │   ├── ledger.rs           # UTXO set, signature checks, coinbase maturity
 │   ├── mempool.rs          # Pending transactions, fee priority, RBF
