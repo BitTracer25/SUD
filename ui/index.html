@@ -40,7 +40,7 @@
             margin: 0;
             background: var(--bg);
             color: var(--text);
-            font: 400 15px/1.55 var(--display);
+            font: 400 16px/1.5 var(--display);
             overflow: hidden;
             -webkit-font-smoothing: antialiased;
         }
@@ -74,6 +74,7 @@
         .card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px 12px; flex-wrap: wrap; }
 
         .btn {
+            min-height: 44px;
             font: 600 14px/1 var(--display);
             color: var(--text);
             background: var(--raised);
@@ -123,7 +124,10 @@
             color: var(--text);
             font: 400 14px var(--mono);
         }
-        .input::placeholder { color: var(--dim); }
+        .input::placeholder { color: var(--muted); opacity: 1; }
+        .input[aria-invalid="true"] { border-color: var(--bad); }
+        .field-error { font-size: 13px; color: var(--bad); min-height: 0; }
+        .field-error:empty { display: none; }
         .input:focus { outline: none; border-color: var(--lattice); box-shadow: 0 0 0 3px rgba(122,162,255,.18); }
         .err { font-size: 13px; color: var(--bad); min-height: 18px; }
 
@@ -161,12 +165,15 @@
         .brand svg { width: 26px; height: 26px; flex: none; }
         .nav { display: flex; flex-direction: column; gap: 4px; }
         .nav-btn {
+            min-height: 44px;
+            gap: 12px;
             display: flex; align-items: center; gap: 10px;
             padding: 10px 12px; border-radius: 8px;
             color: var(--muted); background: transparent; border: none;
             font-weight: 500; text-align: left; cursor: pointer; width: 100%;
             transition: color .15s, background .15s;
         }
+        .nav-btn svg { width: 18px; height: 18px; flex: none; }
         .nav-btn:hover { color: var(--text); background: var(--panel); }
         .nav-btn.active { color: var(--text); background: var(--raised); box-shadow: inset 2px 0 0 var(--ember); }
         .side-foot { margin-top: auto; padding: 14px 12px 0; border-top: 1px solid var(--line-soft); font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 8px; }
@@ -316,11 +323,12 @@
         /* Responsive */
         @media (max-width: 760px) {
             body { overflow: auto; }
-            .shell { grid-template-columns: 1fr; height: auto; min-height: 100vh; }
+            .shell { grid-template-columns: minmax(0, 1fr); height: auto; min-height: 100vh; }
+            .main, .content { min-width: 0; }
             .side { flex-direction: row; align-items: center; gap: 8px; border-right: none; border-bottom: 1px solid var(--line-soft); padding: 12px; position: sticky; top: 0; z-index: 3; background: var(--bg); }
             .brand { padding: 0 6px 0 0; }
             .brand span { display: none; }
-            .nav { flex-direction: row; overflow-x: auto; flex: 1; }
+            .nav { flex-direction: row; overflow-x: auto; flex: 1; min-width: 0; }
             .nav-btn { white-space: nowrap; width: auto; }
             .side-foot { display: none; }
             .main { height: auto; overflow: visible; }
@@ -336,6 +344,23 @@
             .table-wrap { margin: 0 -24px -24px; }
             .big { font-size: 34px; }
         }
+
+        /* Loading skeletons and empty states */
+        .skeleton {
+            height: 14px; border-radius: 6px;
+            background: linear-gradient(90deg, var(--raised) 25%, var(--line) 50%, var(--raised) 75%);
+            background-size: 200% 100%;
+            animation: shimmer 1.4s linear infinite;
+        }
+        @keyframes shimmer { to { background-position: -200% 0; } }
+        .skeleton-row { display: grid; gap: 8px; padding: 14px 16px; }
+        .empty {
+            display: grid; justify-items: center; gap: 8px;
+            padding: 28px 16px; text-align: center; color: var(--muted);
+        }
+        .empty svg { width: 32px; height: 32px; color: var(--muted); }
+        .empty strong { color: var(--text); font-weight: 600; }
+        .copy-btn { padding: 8px 14px; min-height: 36px; font-size: 13px; }
 
         /* Respect reduced motion */
         @media (prefers-reduced-motion: reduce) {
@@ -370,10 +395,10 @@
             <span>SUD Chain</span>
         </div>
         <nav class="nav" aria-label="Sections">
-            <button class="nav-btn active" data-target="view-wallet" aria-current="page">Wallet</button>
-            <button class="nav-btn" data-target="view-miner">Mining</button>
-            <button class="nav-btn" data-target="view-explorer">Explorer</button>
-            <button class="nav-btn" data-target="view-node">Node</button>
+            <button class="nav-btn active" data-target="view-wallet" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H18a2 2 0 0 1 2 2v1"/><rect x="3" y="7.5" width="18" height="12" rx="2.5"/><circle cx="16.5" cy="13.5" r="1"/></svg><span>Wallet</span></button>
+            <button class="nav-btn" data-target="view-miner"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></svg><span>Mining</span></button>
+            <button class="nav-btn" data-target="view-explorer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="8.5" y="14" width="7" height="7" rx="1.5"/></svg><span>Explorer</span></button>
+            <button class="nav-btn" data-target="view-node"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><path d="M7 7h.01M7 17h.01"/></svg><span>Node</span></button>
         </nav>
         <div class="side-foot" id="side-foot"><span class="live"></span><span id="side-status">Not connected</span></div>
     </aside>
@@ -393,7 +418,7 @@
                 <div class="hero-body">
                     <div style="display:grid; gap:6px;">
                         <p class="label">Your address</p>
-                        <p class="addr" id="wallet-address">Loading…</p>
+                        <div class="row"><p class="addr" id="wallet-address">Loading…</p><button class="btn copy-btn" id="btn-copy-address" aria-label="Copy wallet address">Copy</button></div>
                     </div>
                     <div class="balances">
                         <div>
@@ -413,7 +438,8 @@
                 <div class="card-head"><h2>Send SUD</h2><span class="sub">Signed with Falcon-512 on this device</span></div>
                 <div class="form-grid">
                     <label class="span-2">Recipient address
-                        <input type="text" class="input" id="send-to" placeholder="64 hex characters" autocomplete="off" spellcheck="false">
+                        <input type="text" class="input" id="send-to" placeholder="64 hex characters" autocomplete="off" spellcheck="false" aria-describedby="send-to-error">
+                        <p class="field-error" id="send-to-error" role="alert"></p>
                     </label>
                     <label>Amount (SUD)
                         <input type="number" class="input" id="send-amount" min="1" step="1" placeholder="0">
@@ -436,7 +462,7 @@
                         <tr><th>Type</th><th>Block</th><th>Transaction</th><th>Amount</th></tr>
                         </thead>
                         <tbody id="tx-table-body">
-                        <tr><td colspan="4" class="sub" style="text-align:center; padding:28px;">Unlock your wallet to see activity.</td></tr>
+                        <tr><td colspan="4"><div class="empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7.5" width="18" height="12" rx="2.5"/><path d="M3 7.5 15 4"/></svg><strong>No activity yet</strong><span>Unlock your wallet to see transactions.</span></div></td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -479,7 +505,7 @@
                     <h2>Latest blocks</h2>
                     <span class="sub">Select a block to inspect it</span>
                 </div>
-                <div class="chain" id="explorer-blocks"></div>
+                <div class="chain" id="explorer-blocks" aria-busy="true" aria-label="Loading blocks"><div class="skeleton-row"><div class="skeleton" style="width:40%"></div><div class="skeleton" style="width:70%"></div></div><div class="skeleton-row"><div class="skeleton" style="width:40%"></div><div class="skeleton" style="width:70%"></div></div><div class="skeleton-row"><div class="skeleton" style="width:40%"></div><div class="skeleton" style="width:70%"></div></div><div class="skeleton-row"><div class="skeleton" style="width:40%"></div><div class="skeleton" style="width:70%"></div></div></div>
             </section>
         </main>
 
@@ -566,6 +592,8 @@
         }
         return `<svg viewBox="0 0 120 120" aria-hidden="true"><g class="edges">${edges}</g>${nodes}</svg>`;
     }
+
+    const ICON_EMPTY_BLOCKS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="8.5" y="14" width="7" height="7" rx="1.5"/></svg>';
 
     function shortHash(h) { return h ? `${h.slice(0, 10)}…${h.slice(-8)}` : '—'; }
     function fmt(n) { return Number(n || 0).toLocaleString(); }
@@ -774,7 +802,12 @@
         if (!$('view-explorer').classList.contains('active') && !force) return;
         try {
             const blocks = await invoke('get_chain_explorer');
-            if (!blocks || blocks.length === 0) return;
+            if (!blocks) return;
+            if (blocks.length === 0) {
+                $('explorer-blocks').removeAttribute('aria-busy');
+                $('explorer-blocks').innerHTML = `<div class="empty">${ICON_EMPTY_BLOCKS}<strong>No blocks yet</strong><span>The chain will appear here once the node has blocks to show.</span></div>`;
+                return;
+            }
 
             const key = `${blocks[0].height}:${blocks.length}`;
             if (key === explorerKey && !force) return;
@@ -796,6 +829,7 @@
                     </span>
                 </button>`).join('');
 
+            $('explorer-blocks').removeAttribute('aria-busy');
             document.querySelectorAll('.chain-item').forEach(row => {
                 row.addEventListener('click', () => openBlockModal(Number(row.dataset.height)));
             });
@@ -871,7 +905,7 @@
 
             const tbody = $('tx-table-body');
             if (txs.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="4" class="sub" style="text-align:center; padding:28px;">No transactions yet. Mining rewards and transfers appear here.</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="4"><div class="empty"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"7.5\" width=\"18\" height=\"12\" rx=\"2.5\"/><path d=\"M3 7.5 15 4\"/></svg><strong>No activity yet</strong><span>Mining rewards and transfers will appear here.</span></div></td></tr>`;
                 return;
             }
 
@@ -902,7 +936,16 @@
         errEl.textContent = '';
 
         if (!unlocked) { errEl.textContent = 'Unlock your wallet first.'; return; }
-        if (!/^[0-9a-fA-F]{64}$/.test(to)) { errEl.textContent = 'Recipient must be a 64-character hex address.'; return; }
+        const toInput = $('send-to');
+        const toError = $('send-to-error');
+        if (!/^[0-9a-fA-F]{64}$/.test(to)) {
+            toInput.setAttribute('aria-invalid', 'true');
+            toError.textContent = 'Use a 64-character hex address.';
+            toInput.focus();
+            return;
+        }
+        toInput.removeAttribute('aria-invalid');
+        toError.textContent = '';
         if (isNaN(amount) || amount <= 0) { errEl.textContent = 'Enter an amount greater than zero.'; return; }
 
         btn.disabled = true;
@@ -919,6 +962,18 @@
         } finally {
             btn.disabled = false;
             btn.textContent = 'Sign and send';
+        }
+    });
+
+    /* ---------- COPY ADDRESS ---------- */
+    $('btn-copy-address').addEventListener('click', async () => {
+        const addr = $('wallet-address').textContent.trim();
+        if (!/^[0-9a-f]{64}$/i.test(addr)) { toast('Address is not loaded yet.', 'err'); return; }
+        try {
+            await navigator.clipboard.writeText(addr);
+            toast('Address copied.', 'ok');
+        } catch (e) {
+            toast('Could not copy. Select the address and copy it manually.', 'err');
         }
     });
 
