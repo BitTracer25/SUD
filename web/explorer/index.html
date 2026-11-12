@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SUD Chain Explorer</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Crect width='120' height='120' rx='24' fill='%23FF8A3D'/%3E%3Cpath d='M43 26 60 43 43 60 26 43Z' fill='%230C1120'/%3E%3Cpath d='M77 26 94 43 77 60 60 43Z' fill='%230C1120'/%3E%3Cpath d='M43 60 60 77 43 94 26 77Z' fill='%230C1120'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* ---------- Tokens (same palette as the desktop app) ---------- */
+:root {
+  --bg: #0c1120; --panel: #131a2c; --raised: #1a2338; --line: #28324a; --line-soft: #1e2740;
+  --text: #ebe7dc; --muted: #8a93a8; --ember: #ff8a3d; --ember-ink: #1a0d04; --ember-soft: rgba(255,138,61,.12);
+  --lattice: #7aa2ff; --ok: #5fd3a0; --bad: #ff6b7a; --warn: #ffc35c;
+  --display: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px;
+  --radius: 12px;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--bg); color: var(--text); font: 400 16px/1.5 var(--display); -webkit-font-smoothing: antialiased; }
+h1, h2, h3 { margin: 0; font-weight: 650; font-stretch: 110%; letter-spacing: -0.01em; }
+p { margin: 0; }
+a { color: var(--lattice); text-decoration: none; }
+a:hover { text-decoration: underline; text-underline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--lattice); outline-offset: 2px; border-radius: 6px; }
+button, input, select { font: inherit; }
+.mono { font-family: var(--mono); font-size: 13px; }
+.muted { color: var(--muted); }
+.skip { position: absolute; left: -999px; top: 8px; background: var(--ember); color: var(--ember-ink); padding: 8px 12px; border-radius: 8px; z-index: 50; }
+.skip:focus { left: 8px; }
+
+/* ---------- Top bar with search ---------- */
+.topbar {
+  position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: var(--s5);
+  padding: var(--s3) var(--s5); background: rgba(12,17,32,.9); backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--line-soft);
+}
+.brand { display: flex; align-items: center; gap: var(--s2); font-weight: 650; font-stretch: 112%; font-size: 17px; white-space: nowrap; color: var(--text); }
+.brand:hover { text-decoration: none; }
+.brand svg { width: 28px; height: 28px; }
+.search { flex: 1; max-width: 640px; display: flex; gap: var(--s2); }
+.search label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.search input {
+  flex: 1; min-width: 0; height: 44px; padding: 0 var(--s4); border-radius: 10px;
+  background: var(--panel); border: 1px solid var(--line); color: var(--text); font: 400 14px var(--mono);
+}
+.search input::placeholder { color: var(--muted); }
+.search input:focus { outline: none; border-color: var(--lattice); box-shadow: 0 0 0 3px rgba(122,162,255,.18); }
+.btn {
+  min-height: 44px; padding: 0 var(--s4); border-radius: 10px; border: 1px solid var(--line);
+  background: var(--raised); color: var(--text); font-weight: 600; cursor: pointer;
+}
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--s2); text-decoration: none; font-size: 15px; line-height: 1; }
+.btn:hover { border-color: var(--lattice); text-decoration: none; }
+.btn.primary { background: var(--ember); border-color: var(--ember); color: var(--ember-ink); }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+.pill {
+  display: inline-flex; align-items: center; gap: var(--s2); white-space: nowrap;
+  padding: 4px 12px; border-radius: 999px; border: 1px solid currentColor; font-size: 13px; font-weight: 500;
+}
+.pill.ok { color: var(--ok); } .pill.warn { color: var(--warn); } .pill.bad { color: var(--bad); } .pill.muted { color: var(--muted); }
+.pill .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.mode-badge { font-size: 12px; color: var(--warn); border: 1px dashed var(--warn); border-radius: 6px; padding: 2px 8px; }
+
+/* ---------- Layout: left tabs + content ---------- */
+.layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); min-height: calc(100vh - 66px); }
+.side { border-right: 1px solid var(--line-soft); padding: var(--s5) var(--s3); background: var(--bg); }
+.side nav { display: grid; gap: var(--s1); }
+.side a {
+  display: flex; align-items: center; gap: var(--s3); min-height: 44px; padding: 0 var(--s3);
+  border-radius: 8px; color: var(--muted); font-weight: 500;
+}
+.side a svg { width: 18px; height: 18px; flex: none; }
+.side a:hover { color: var(--text); background: var(--panel); text-decoration: none; }
+.side a[aria-current="page"] { color: var(--text); background: var(--raised); box-shadow: inset 2px 0 0 var(--ember); }
+.side .net { margin-top: var(--s6); padding: var(--s3); font-size: 13px; color: var(--muted); border-top: 1px solid var(--line-soft); padding-top: var(--s4); }
+.side .net strong { display: block; color: var(--text); font-weight: 600; margin-bottom: var(--s1); }
+
+main { min-width: 0; padding: var(--s5) var(--s6) var(--s7); }
+.page { display: grid; gap: var(--s5); max-width: 1120px; }
+.page-head { display: grid; gap: var(--s2); }
+.page-head h1 { font-size: 26px; }
+.crumb { font-size: 14px; color: var(--muted); }
+
+/* ---------- Cards and stats ---------- */
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: var(--s5); display: grid; gap: var(--s4); min-width: 0; }
+.card-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s3); flex-wrap: wrap; }
+.card-head h2 { font-size: 18px; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: var(--s4); }
+.stat { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: var(--s4) var(--s5); display: grid; gap: var(--s1); }
+.stat .label { font-size: 13px; color: var(--muted); }
+.stat .value { font-size: 26px; font-weight: 650; font-stretch: 105%; font-variant-numeric: tabular-nums; }
+.stat .sub { font-size: 13px; color: var(--muted); }
+.grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: var(--s5); }
+.stack { display: grid; gap: var(--s5); }
+
+/* ---------- Tables ---------- */
+.table-wrap { overflow-x: auto; margin: 0 calc(var(--s5) * -1); }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { padding: 12px var(--s5); text-align: left; border-top: 1px solid var(--line-soft); vertical-align: middle; white-space: nowrap; }
+th { color: var(--muted); font-weight: 500; font-size: 13px; border-top: 1px solid var(--line); }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+tbody tr:hover { background: rgba(122,162,255,.04); }
+.tag { display: inline-block; font-size: 12px; font-weight: 500; padding: 3px 10px; border-radius: 999px; }
+.tag.reward { background: var(--ember-soft); color: var(--ember); }
+.tag.transfer { background: rgba(122,162,255,.12); color: var(--lattice); }
+.tag.mature { background: rgba(95,211,160,.12); color: var(--ok); }
+.tag.locked { background: rgba(255,195,92,.12); color: var(--warn); }
+
+/* ---------- Detail rows ---------- */
+.kv { display: grid; grid-template-columns: minmax(150px, 220px) minmax(0, 1fr); gap: var(--s3) var(--s5); padding: var(--s3) 0; border-bottom: 1px solid var(--line-soft); }
+.kv:last-child { border-bottom: none; }
+.kv dt { color: var(--muted); font-size: 14px; }
+.kv dd { margin: 0; word-break: break-all; font-variant-numeric: tabular-nums; }
+.copy { margin-left: var(--s2); font-size: 12px; color: var(--muted); background: none; border: 1px solid var(--line); border-radius: 6px; padding: 2px 8px; cursor: pointer; min-height: 28px; }
+.copy:hover { color: var(--text); border-color: var(--lattice); }
+
+.io { display: grid; gap: var(--s3); }
+.io-item { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: var(--s4); display: grid; gap: var(--s2); }
+.io-item .meta { font-size: 13px; color: var(--muted); display: flex; gap: var(--s4); flex-wrap: wrap; }
+
+.pager { display: flex; justify-content: space-between; align-items: center; gap: var(--s3); flex-wrap: wrap; }
+
+/* ---------- Skeletons, empty and error states ---------- */
+.skeleton { height: 14px; border-radius: 6px; background: linear-gradient(90deg, var(--raised) 25%, var(--line) 50%, var(--raised) 75%); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; }
+@keyframes shimmer { to { background-position: -200% 0; } }
+.empty { display: grid; justify-items: center; gap: var(--s2); padding: var(--s6) var(--s4); text-align: center; color: var(--muted); }
+.empty svg { width: 36px; height: 36px; color: var(--muted); }
+.empty strong { color: var(--text); font-weight: 600; font-size: 17px; }
+.notice { border: 1px solid var(--bad); color: var(--text); border-radius: 10px; padding: var(--s4); background: rgba(255,107,122,.08); }
+
+/* ---------- Mobile ---------- */
+@media (max-width: 900px) {
+  .topbar { flex-wrap: wrap; padding: var(--s3) var(--s4); gap: var(--s3); }
+  .search { order: 3; max-width: none; flex-basis: 100%; }
+  .layout { grid-template-columns: minmax(0, 1fr); }
+  .side { border-right: none; border-bottom: 1px solid var(--line-soft); padding: var(--s2) var(--s3); position: sticky; top: 0; z-index: 9; background: var(--bg); }
+  .side nav { grid-auto-flow: column; overflow-x: auto; }
+  .side .net { display: none; }
+  main { padding: var(--s4) var(--s4) var(--s6); }
+  .grid-2 { grid-template-columns: minmax(0, 1fr); }
+  .kv { grid-template-columns: minmax(0, 1fr); gap: var(--s1); }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#app">Skip to content</a>
+
+<header class="topbar">
+  <a class="brand" href="#/" aria-label="SUD Chain Explorer home">
+    <svg viewBox="0 0 120 120" aria-hidden="true"><rect width="120" height="120" rx="24" fill="#FF8A3D"/><path d="M43 26 60 43 43 60 26 43Z" fill="#0C1120"/><path d="M77 26 94 43 77 60 60 43Z" fill="#0C1120"/><path d="M43 60 60 77 43 94 26 77Z" fill="#0C1120"/></svg>
+    <span>SUD Explorer</span>
+  </a>
+  <form class="search" id="search-form" role="search">
+    <label for="search-input">Search by block height, block or transaction hash, or address</label>
+    <input id="search-input" type="search" autocomplete="off" spellcheck="false" placeholder="Block height, hash or address">
+    <button class="btn primary" type="submit">Search</button>
+  </form>
+  <span class="pill muted" id="net-pill"><span class="dot"></span><span id="net-text">Connecting</span></span>
+  <span class="mode-badge" id="mode-badge" hidden>Sample data</span>
+</header>
+
+<div class="layout">
+  <aside class="side" aria-label="Explorer sections">
+    <nav id="tabs">
+      <a href="#/" data-tab="overview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>Overview</a>
+      <a href="#/blocks" data-tab="blocks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="8.5" y="14" width="7" height="7" rx="1.5"/></svg>Blocks</a>
+      <a href="#/txs" data-tab="txs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h13l-3-3M20 17H7l3 3"/></svg>Transactions</a>
+      <a href="#/mempool" data-tab="mempool"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 12h4l2-6 4 12 2-6h6"/></svg>Mempool</a>
+    </nav>
+    <div class="net">
+      <strong>SUD Chain</strong>
+      <span id="side-net">Proof of work · Falcon-512 signatures · 10-confirmation maturity</span>
+    </div>
+  </aside>
+
+  <main id="app" tabindex="-1" aria-live="polite"></main>
+</div>
+
+<script>
+/* =====================================================================
+   DATA LAYER
+   The page only talks to this layer. Replace the mock functions with
+   fetch() calls to the node's HTTP API once it exists (see API.md).
+   ===================================================================== */
+// Served by the node (http://...) -> live data from /api. Opened as a file -> sample data.
+const DATA_SOURCE = location.protocol.startsWith('http') ? 'api' : 'mock';
+const API_BASE = '/api';
+const TARGET_BLOCK_SECONDS = 50;     // matches the node's difficulty target
+const MATURITY = 10;
+
+/* ---- deterministic mock chain (for layout work only) ---- */
+const MOCK_TIP = 1204;
+let TIP = 0;                         // newest block height, from the status endpoint
+const MOCK_NOW = Date.UTC(2026, 10, 5, 12, 0, 0);
+const MOCK_ADDRESSES = [
+  'a3f1c09e7b2d45f86e1a0c3b9d7f2e5a4c8b1d6e0f3a9c7b2e5d8f1a4c6b0e93',
+  '335b60a8e3bc051b2acd317b9446110056b785e28ad3f68160ff959291ca7758',
+  'e0ddfa4e2761a7a9df46972111273ce18320f5ea4501a8c3566057626e2ca622',
+  '6c0c3acc7db7c4d7a7f4fef851e4ea845772688ae4f652cbabece5a0471fe636'
+];
+function hex64(seed) {                       // mock hash: stable 64 hex chars
+  let h = 2166136261 >>> 0; let out = '';
+  for (let r = 0; r < 8; r++) {
+    for (let i = 0; i < seed.length; i++) { h ^= seed.charCodeAt(i) + r; h = Math.imul(h, 16777619) >>> 0; }
+    out += h.toString(16).padStart(8, '0');
+  }
+  return out;
+}
+function mockBlock(height) {
+  const txCount = height === 0 ? 0 : 1 + (height * 7 % 4);   // coinbase + transfers
+  const hash = height === 0 ? hex64('genesis') : hex64('block-' + height);
+  const timestamp = MOCK_NOW - (MOCK_TIP - height) * TARGET_BLOCK_SECONDS * 1000;
+  const txs = [];
+  for (let i = 0; i < txCount; i++) {
+    const coinbase = i === 0;
+    const to = MOCK_ADDRESSES[(height + i) % MOCK_ADDRESSES.length];
+    const amount = coinbase ? 50 : 10 + ((height * 3 + i) % 20);
+    const fee = coinbase ? 0 : 5;
+    txs.push({
+      hash: hex64(`tx-${height}-${i}`), block: height, index: i, coinbase,
+      inputs: coinbase ? [] : [{ prev: hex64(`prev-${height}-${i}`), index: 0,
+        publicKeyBytes: 897, signatureBytes: 650 + ((height + i) % 10) }],
+      outputs: coinbase ? [{ to, amount }] : [{ to, amount }, { to: MOCK_ADDRESSES[(height + 1) % 4], amount: 35 }],
+      fee, sizeBytes: coinbase ? 56 : 1700 + ((height + i) % 10) * 3, timestamp
+    });
+  }
+  return {
+    height, hash, prevHash: height === 0 ? '0'.repeat(64) : hex64('block-' + (height - 1)),
+    merkleRoot: hex64('merkle-' + height), timestamp, difficulty: 2 + Math.floor(height / 400),
+    nonce: 100000 + height * 977, txCount, sizeBytes: 152 + txs.reduce((s, t) => s + t.sizeBytes, 0),
+    txs
+  };
+}
+const mockCache = new Map();
+function mockBlockCached(h) { if (!mockCache.has(h)) mockCache.set(h, mockBlock(h)); return mockCache.get(h); }
+
+const Data = {
+  async status() {
+    if (DATA_SOURCE === 'api') return api('/status');
+    const tip = mockBlockCached(MOCK_TIP);
+    return { height: MOCK_TIP, tipHash: tip.hash, difficulty: tip.difficulty,
+             mempoolCount: 3, peerCount: 2, lastBlockTime: tip.timestamp, targetSeconds: TARGET_BLOCK_SECONDS };
+  },
+  async blocks(toHeight, limit = 20) {
+    if (DATA_SOURCE === 'api') return api(`/blocks?to=${toHeight}&limit=${limit}`);
+    const out = [];
+    for (let h = Math.min(toHeight, MOCK_TIP); h >= 0 && out.length < limit; h--) {
+      const b = mockBlockCached(h); out.push({ height: b.height, hash: b.hash, txCount: b.txCount,
+        timestamp: b.timestamp, sizeBytes: b.sizeBytes, difficulty: b.difficulty });
+    }
+    return out;
+  },
+  async block(id) {
+    if (DATA_SOURCE === 'api') return api(`/block/${encodeURIComponent(id)}`);
+    if (/^\d+$/.test(id)) { const h = Number(id); return h <= MOCK_TIP ? mockBlockCached(h) : null; }
+    for (let h = MOCK_TIP; h >= 0; h--) { const b = mockBlockCached(h); if (b.hash === id) return b; }
+    return null;
+  },
+  async txs(limit = 25) {
+    if (DATA_SOURCE === 'api') return api(`/txs?limit=${limit}`);
+    const out = [];
+    for (let h = MOCK_TIP; h >= 1 && out.length < limit; h--) for (const t of mockBlockCached(h).txs) { if (out.length < limit) out.push(t); }
+    return out;
+  },
+  async tx(hash) {
+    if (DATA_SOURCE === 'api') return api(`/tx/${hash}`);
+    for (let h = MOCK_TIP; h >= 1; h--) for (const t of mockBlockCached(h).txs) if (t.hash === hash) return { ...t, confirmations: MOCK_TIP - h + 1 };
+    return null;
+  },
+  async mempool() {
+    if (DATA_SOURCE === 'api') return api('/mempool');
+    return [0, 1, 2].map(i => ({ hash: hex64('pending-' + i), feeRate: [9, 6, 3][i], sizeBytes: 1700 + i * 2, fee: [5, 5, 5][i], receivedAt: MOCK_NOW - i * 22000 }));
+  },
+  async address(addr) {
+    if (DATA_SOURCE === 'api') return api(`/address/${addr}`);
+    if (!MOCK_ADDRESSES.includes(addr)) return { address: addr, spendable: 0, maturing: 0, txs: [], unknown: true };
+    let spendable = 0, maturing = 0; const txs = [];
+    for (let h = MOCK_TIP; h >= 1; h--) for (const t of mockBlockCached(h).txs) {
+      const received = t.outputs.filter(o => o.to === addr).reduce((s, o) => s + o.amount, 0);
+      if (!received) continue;
+      const confs = MOCK_TIP - h + 1;
+      if (t.coinbase && confs < MATURITY) maturing += received; else spendable += received;
+      txs.push({ ...t, confirmations: confs, received });
+      if (txs.length >= 50) break;
+    }
+    return { address: addr, spendable, maturing, txs };
+  },
+  async search(q) {
+    if (/^\d+$/.test(q)) return { type: 'block', id: q };
+    if (/^[0-9a-f]{64}$/i.test(q)) {
+      const b = await this.block(q); if (b) return { type: 'block', id: q };
+      const t = await this.tx(q);     if (t) return { type: 'tx', id: q };
+      return { type: 'hash', id: q };
+    }
+    if (/^[0-9a-f]+$/i.test(q)) return { type: 'address', id: q, invalid: true };   // hex, but not 64 characters
+    return { type: 'address', id: q };
+  }
+};
+async function api(path) {
+  const r = await fetch(API_BASE + path, { headers: { Accept: 'application/json' } });
+  if (!r.ok) throw new Error(`Request failed (${r.status})`);
+  return r.json();
+}
+
+/* =====================================================================
+   FORMATTING AND HELPERS
+   ===================================================================== */
+const $ = (s, root = document) => root.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = n => Number(n || 0).toLocaleString('en-US');
+const short = (h, a = 10, b = 8) => (h && h.length > a + b + 1) ? `${h.slice(0, a)}…${h.slice(-b)}` : (h || '—');
+const utc = ms => new Date(ms).toISOString().replace('T', ' ').replace(/\.\d{3}Z$/, ' UTC');
+function ago(ms) {
+  const s = Math.max(0, Math.round((Date.now() - ms) / 1000));
+  if (s < 60) return `${s}s ago`;
+  if (s < 3600) return `${Math.floor(s / 60)}m ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
+  return `${Math.floor(s / 86400)}d ago`;
+}
+function bytes(n) { return n >= 1e6 ? `${(n / 1e6).toFixed(2)} MB` : n >= 1e3 ? `${(n / 1e3).toFixed(2)} KB` : `${fmt(n)} B`; }
+const SUD = n => `${fmt(n)} SUD`;
+// The node shows MOCK times in 2026, so "ago" is relative to the real clock; use the chain time for detail pages.
+const ICON = {
+  copy: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>',
+  empty: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>'
+};
+function copyBtn(text, label) {
+  return `<button class="copy" type="button" data-copy="${esc(text)}" aria-label="Copy ${esc(label)}">${ICON.copy} Copy</button>`;
+}
+function hashLink(h, kind, a, b) {
+  return `<a class="mono" href="#/${kind}/${esc(h)}" title="${esc(h)}">${esc(short(h, a, b))}</a>`;
+}
+function skeletonRows(n = 5) {
+  return Array.from({ length: n }, () => `<div class="skeleton" style="margin:14px 24px"></div>`).join('');
+}
+function emptyState(title, text) {
+  return `<div class="empty">${ICON.empty}<strong>${esc(title)}</strong><span>${esc(text)}</span></div>`;
+}
+
+/* =====================================================================
+   VIEWS
+   ===================================================================== */
+const app = $('#app');
+let routeToken = 0;
+
+function setActiveTab(name) {
+  document.querySelectorAll('#tabs a').forEach(a => {
+    if (a.dataset.tab === name) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  });
+}
+function setTitle(t) { document.title = t ? `${t} · SUD Chain Explorer` : 'SUD Chain Explorer'; }
+
+async function viewOverview(token) {
+  setActiveTab('overview'); setTitle('Overview');
+  app.innerHTML = `
+    <section class="page" aria-labelledby="ov-title">
+      <div class="page-head"><h1 id="ov-title">Overview</h1><p class="muted">Live state of the SUD Chain network</p></div>
+      <div class="stats" id="stats">${Array.from({ length: 4 }, () => `<div class="stat"><div class="skeleton" style="width:50%"></div><div class="skeleton" style="width:70%;height:24px"></div></div>`).join('')}</div>
+      <div class="stack">
+        <section class="card" aria-labelledby="lb-title">
+          <div class="card-head"><h2 id="lb-title">Latest blocks</h2><a href="#/blocks">View all blocks →</a></div>
+          <div class="table-wrap" id="latest-blocks">${skeletonRows()}</div>
+        </section>
+        <section class="card" aria-labelledby="lt-title">
+          <div class="card-head"><h2 id="lt-title">Latest transactions</h2><a href="#/txs">View all transactions →</a></div>
+          <div class="table-wrap" id="latest-txs">${skeletonRows()}</div>
+        </section>
+      </div>
+    </section>`;
+  const status = await Data.status();
+  TIP = status.height;
+  const [blocks, txs] = await Promise.all([Data.blocks(TIP, 8), Data.txs(8)]);
+  if (token !== routeToken) return;
+  setNet(status);
+  const sinceBlock = status.lastBlockTime ? ago(status.lastBlockTime) : '—';
+  $('#stats').innerHTML = `
+    <div class="stat"><span class="label">Block height</span><span class="value">#${fmt(status.height)}</span><span class="sub">Last block ${esc(sinceBlock)}</span></div>
+    <div class="stat"><span class="label">Difficulty</span><span class="value">${fmt(status.difficulty)}</span><span class="sub">Target ${status.targetSeconds}s per block</span></div>
+    <div class="stat"><span class="label">Mempool</span><span class="value">${fmt(status.mempoolCount)}</span><span class="sub">Unconfirmed transactions</span></div>
+    <div class="stat"><span class="label">Peers</span><span class="value">${fmt(status.peerCount)}</span><span class="sub">Connected nodes</span></div>`;
+  $('#latest-blocks').innerHTML = blocksTable(blocks);
+  $('#latest-txs').innerHTML = txsTable(txs);
+}
+
+function blocksTable(blocks) {
+  if (!blocks.length) return emptyState('No blocks yet', 'Blocks appear here as the node syncs.');
+  return `<table><thead><tr><th scope="col">Height</th><th scope="col">Hash</th><th scope="col" class="num">Txs</th><th scope="col" class="num">Size</th><th scope="col">Time (UTC)</th></tr></thead><tbody>
+    ${blocks.map(b => `<tr>
+      <td><a class="mono" href="#/block/${b.height}">#${fmt(b.height)}</a></td>
+      <td>${hashLink(b.hash, 'block', 8, 6)}</td>
+      <td class="num">${fmt(b.txCount)}</td>
+      <td class="num">${bytes(b.sizeBytes)}</td>
+      <td class="muted">${utc(b.timestamp).slice(0, 19)}</td></tr>`).join('')}
+  </tbody></table>`;
+}
+function txsTable(txs) {
+  if (!txs.length) return emptyState('No transactions yet', 'Transactions appear here once blocks contain transfers.');
+  return `<table><thead><tr><th scope="col">Transaction</th><th scope="col">Type</th><th scope="col">Block</th><th scope="col" class="num">Amount</th></tr></thead><tbody>
+    ${txs.map(t => {
+      const amount = t.coinbase ? t.outputs[0].amount : t.outputs.reduce((s, o) => s + o.amount, 0);
+      return `<tr>
+        <td>${hashLink(t.hash, 'tx', 10, 6)}</td>
+        <td><span class="tag ${t.coinbase ? 'reward' : 'transfer'}">${t.coinbase ? 'Mining reward' : 'Transfer'}</span></td>
+        <td><a class="mono" href="#/block/${t.block}">#${fmt(t.block)}</a></td>
+        <td class="num">${SUD(amount)}</td></tr>`;
+    }).join('')}
+  </tbody></table>`;
+}
+
+async function viewBlocks(token, page = 0) {
+  setActiveTab('blocks'); setTitle('Blocks');
+  const pageSize = 20;
+  const status = await Data.status();
+  TIP = status.height;
+  const to = Math.max(0, TIP - page * pageSize);
+  app.innerHTML = `
+    <section class="page" aria-labelledby="bl-title">
+      <div class="page-head"><h1 id="bl-title">Blocks</h1><p class="muted">Newest first. Each block links to its transactions and proof-of-work details.</p></div>
+      <section class="card">
+        <div class="table-wrap" id="block-list">${skeletonRows(8)}</div>
+        <div class="pager">
+          <button class="btn" id="newer" ${page === 0 ? 'disabled' : ''}>← Newer</button>
+          <span class="muted">Showing heights ${fmt(to)} to ${fmt(Math.max(0, to - pageSize + 1))}</span>
+          <button class="btn" id="older">Older →</button>
+        </div>
+      </section>
+    </section>`;
+  const blocks = await Data.blocks(to, pageSize);
+  if (token !== routeToken) return;
+  $('#block-list').innerHTML = blocksTable(blocks);
+  $('#newer').addEventListener('click', () => location.hash = `#/blocks/${page - 1}`);
+  $('#older').addEventListener('click', () => location.hash = `#/blocks/${page + 1}`);
+  $('#older').disabled = to - pageSize < 0;
+}
+
+async function viewTxs(token) {
+  setActiveTab('txs'); setTitle('Transactions');
+  app.innerHTML = `
+    <section class="page" aria-labelledby="tx-title">
+      <div class="page-head"><h1 id="tx-title">Transactions</h1><p class="muted">Recently confirmed transfers and mining rewards</p></div>
+      <section class="card"><div class="table-wrap" id="tx-list">${skeletonRows(8)}</div></section>
+    </section>`;
+  const txs = await Data.txs(40);
+  if (token !== routeToken) return;
+  $('#tx-list').innerHTML = txsTable(txs);
+}
+
+async function viewMempool(token) {
+  setActiveTab('mempool'); setTitle('Mempool');
+  app.innerHTML = `
+    <section class="page" aria-labelledby="mp-title">
+      <div class="page-head"><h1 id="mp-title">Mempool</h1><p class="muted">Transactions waiting for a block. Higher fee rates are usually mined first.</p></div>
+      <section class="card"><div class="table-wrap" id="mp-list">${skeletonRows(4)}</div></section>
+    </section>`;
+  const pool = await Data.mempool();
+  if (token !== routeToken) return;
+  $('#mp-list').innerHTML = pool.length ? `<table><thead><tr>
+      <th scope="col">Transaction</th><th scope="col" class="num">Fee</th><th scope="col" class="num">Fee rate</th><th scope="col" class="num">Size</th><th scope="col">Received</th></tr></thead><tbody>
+    ${pool.map(p => `<tr><td>${hashLink(p.hash, 'tx', 10, 6)}</td><td class="num">${SUD(p.fee)}</td><td class="num">${fmt(p.feeRate)} SUD/KB</td><td class="num">${bytes(p.sizeBytes)}</td><td class="muted">${p.receivedAt ? ago(p.receivedAt) : '—'}</td></tr>`).join('')}
+    </tbody></table>` : emptyState('Mempool is empty', 'No transactions are waiting to be mined.');
+}
+
+async function viewBlock(token, id) {
+  setActiveTab('blocks'); setTitle(`Block ${id}`);
+  app.innerHTML = `<section class="page"><div class="skeleton" style="width:40%;height:28px"></div><section class="card">${skeletonRows(6)}</section></section>`;
+  const b = await Data.block(id);
+  if (token !== routeToken) return;
+  if (!b) return notFound(`Block ${id} was not found`, 'Check the height or hash, or search again.');
+  const tip = (await Data.status()).height;
+  const kv = (k, v) => `<div class="kv"><dt>${k}</dt><dd>${v}</dd></div>`;
+  app.innerHTML = `
+    <section class="page" aria-labelledby="blk-title">
+      <div class="page-head">
+        <p class="crumb"><a href="#/">Overview</a> / <a href="#/blocks">Blocks</a> / Block #${fmt(b.height)}</p>
+        <h1 id="blk-title">Block #${fmt(b.height)}</h1>
+        <div class="row" style="display:flex;gap:12px;flex-wrap:wrap;align-items:center">
+          <span class="pill ${tip - b.height >= MATURITY ? 'ok' : 'warn'}"><span class="dot"></span>${fmt(tip - b.height + 1)} confirmation${tip - b.height === 0 ? '' : 's'}</span>
+          <span class="muted">${utc(b.timestamp)}</span>
+        </div>
+      </div>
+      <div class="row" style="display:flex;gap:12px;flex-wrap:wrap">
+        ${b.height > 0 ? `<a class="btn" href="#/block/${b.height - 1}">← Block #${fmt(b.height - 1)}</a>` : ''}
+        ${b.height < tip ? `<a class="btn" href="#/block/${b.height + 1}">Block #${fmt(b.height + 1)} →</a>` : ''}
+      </div>
+      <section class="card" aria-labelledby="details-title">
+        <h2 id="details-title">Block details</h2>
+        <dl style="margin:0">
+          ${kv('Hash', `<span class="mono">${esc(b.hash)}</span> ${copyBtn(b.hash, 'block hash')}`)}
+          ${kv('Previous block', b.height > 0 ? `<a class="mono" href="#/block/${b.height - 1}">${esc(short(b.prevHash, 16, 12))}</a>` : '—')}
+          ${kv('Merkle root', `<span class="mono">${esc(b.merkleRoot)}</span>`)}
+          ${kv('Timestamp', utc(b.timestamp))}
+          ${kv('Transactions', fmt(b.txCount))}
+          ${kv('Size', bytes(b.sizeBytes))}
+          ${kv('Difficulty', `${fmt(b.difficulty)} leading zero bytes`)}
+          ${kv('Nonce', `<span class="mono">${fmt(b.nonce)}</span>`)}
+        </dl>
+      </section>
+      <section class="card" aria-labelledby="btx-title">
+        <div class="card-head"><h2 id="btx-title">Transactions in this block</h2><span class="muted">${fmt(b.txs.length)} total</span></div>
+        <div class="table-wrap">${txsTable(b.txs)}</div>
+      </section>
+    </section>`;
+}
+
+async function viewTx(token, hash) {
+  setActiveTab('txs'); setTitle('Transaction');
+  app.innerHTML = `<section class="page"><div class="skeleton" style="width:40%;height:28px"></div><section class="card">${skeletonRows(6)}</section></section>`;
+  const t = await Data.tx(hash);
+  if (token !== routeToken) return;
+  if (!t) return notFound('Transaction not found', 'It may not be confirmed yet. Check the mempool or search again.');
+  const amount = t.coinbase ? t.outputs[0].amount : t.outputs.reduce((s, o) => s + o.amount, 0);
+  const matured = t.coinbase ? (t.confirmations || 0) >= MATURITY : true;
+  const inputs = t.coinbase
+    ? `<p class="muted">Mining reward. No inputs; newly created coins.</p>`
+    : `<div class="io">${t.inputs.map((i, n) => `
+        <div class="io-item">
+          <div class="mono">Input ${n}: ${hashLink(i.prev, 'tx', 10, 6)} · output ${i.index}</div>
+          <div class="meta"><span>Public key ${fmt(i.publicKeyBytes)} B</span><span>Signature ${fmt(i.signatureBytes)} B (Falcon-512)</span></div>
+        </div>`).join('')}</div>`;
+  app.innerHTML = `
+    <section class="page" aria-labelledby="tx-h">
+      <div class="page-head">
+        <p class="crumb"><a href="#/">Overview</a> / <a href="#/txs">Transactions</a> / Details</p>
+        <h1 id="tx-h">Transaction</h1>
+        <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center">
+          <span class="pill ${t.confirmations >= MATURITY || !t.coinbase ? 'ok' : 'warn'}"><span class="dot"></span>${fmt(t.confirmations)} confirmation${t.confirmations === 1 ? '' : 's'}</span>
+          ${t.coinbase ? `<span class="tag ${matured ? 'mature' : 'locked'}">${matured ? 'Spendable' : 'Locked until ' + MATURITY + ' confirmations'}</span>` : ''}
+        </div>
+      </div>
+      <section class="card" aria-labelledby="td-title">
+        <h2 id="td-title">Overview</h2>
+        <dl style="margin:0">
+          <div class="kv"><dt>Hash</dt><dd><span class="mono">${esc(t.hash)}</span> ${copyBtn(t.hash, 'transaction hash')}</dd></div>
+          <div class="kv"><dt>Block</dt><dd><a href="#/block/${t.block}">#${fmt(t.block)}</a></dd></div>
+          <div class="kv"><dt>Timestamp</dt><dd>${utc(t.timestamp)}</dd></div>
+          <div class="kv"><dt>Amount</dt><dd><strong>${SUD(amount)}</strong></dd></div>
+          <div class="kv"><dt>Fee</dt><dd>${t.fee == null ? '—' : SUD(t.fee)}</dd></div>
+          <div class="kv"><dt>Size</dt><dd>${bytes(t.sizeBytes)}</dd></div>
+        </dl>
+      </section>
+      <section class="card" aria-labelledby="in-title"><h2 id="in-title">Inputs (${t.coinbase ? 0 : t.inputs.length})</h2>${inputs}</section>
+      <section class="card" aria-labelledby="out-title">
+        <h2 id="out-title">Outputs (${t.outputs.length})</h2>
+        <div class="table-wrap"><table><thead><tr><th scope="col">Recipient</th><th scope="col" class="num">Amount</th></tr></thead><tbody>
+          ${t.outputs.map(o => `<tr><td>${hashLink(o.to, 'address', 12, 10)}</td><td class="num">${SUD(o.amount)}</td></tr>`).join('')}
+        </tbody></table></div>
+      </section>
+    </section>`;
+}
+
+async function viewAddress(token, addr) {
+  setActiveTab(''); setTitle('Address');
+  app.innerHTML = `<section class="page"><div class="skeleton" style="width:40%;height:28px"></div><section class="card">${skeletonRows(6)}</section></section>`;
+  const a = await Data.address(addr);
+  if (token !== routeToken) return;
+  if (a.unknown) return notFound('No activity for this address', 'Addresses appear here once they receive or send SUD.');
+  app.innerHTML = `
+    <section class="page" aria-labelledby="ad-title">
+      <div class="page-head">
+        <p class="crumb"><a href="#/">Overview</a> / Address</p>
+        <h1 id="ad-title">Address</h1>
+        <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span class="mono" style="word-break:break-all">${esc(a.address)}</span> ${copyBtn(a.address, 'address')}</div>
+      </div>
+      <div class="stats">
+        <div class="stat"><span class="label">Spendable</span><span class="value">${SUD(a.spendable)}</span><span class="sub">Ready to send</span></div>
+        <div class="stat"><span class="label">Maturing</span><span class="value">${SUD(a.maturing)}</span><span class="sub">Mining rewards with fewer than ${MATURITY} confirmations</span></div>
+      </div>
+      <section class="card" aria-labelledby="hist-title">
+        <div class="card-head"><h2 id="hist-title">Transactions</h2><span class="muted">${fmt(a.txs.length)} shown</span></div>
+        ${a.txs.length ? `<div class="table-wrap"><table><thead><tr><th scope="col">Transaction</th><th scope="col">Type</th><th scope="col">Block</th><th scope="col" class="num">Received</th></tr></thead><tbody>
+          ${a.txs.map(t => `<tr><td>${hashLink(t.hash, 'tx', 10, 6)}</td><td><span class="tag ${t.coinbase ? 'reward' : 'transfer'}">${t.coinbase ? 'Mining reward' : 'Transfer'}</span></td><td><a href="#/block/${t.block}">#${fmt(t.block)}</a></td><td class="num">${SUD(t.received)}</td></tr>`).join('')}
+        </tbody></table></div>` : emptyState('No transactions', 'This address has not received any SUD yet.')}
+      </section>
+    </section>`;
+}
+
+function notFound(title, text) {
+  app.innerHTML = `<section class="page"><div class="notice" role="status"><strong>${esc(title)}</strong><p class="muted" style="margin-top:6px">${esc(text)}</p></div><p><a href="#/">Back to overview</a></p></section>`;
+}
+
+/* =====================================================================
+   ROUTER AND SEARCH
+   ===================================================================== */
+function setNet(status) {
+  TIP = status.height;
+  $('#net-pill').className = 'pill ok';
+  $('#net-text').textContent = `Block #${fmt(status.height)}`;
+}
+async function route() {
+  const token = ++routeToken;
+  const raw = decodeURIComponent(location.hash.replace(/^#/, '')) || '/';
+  const parts = raw.split('/').filter(Boolean);
+  try {
+    if (parts.length === 0) return viewOverview(token);
+    if (parts[0] === 'blocks') return viewBlocks(token, Math.max(0, Number(parts[1]) || 0));
+    if (parts[0] === 'txs') return viewTxs(token);
+    if (parts[0] === 'mempool') return viewMempool(token);
+    if (parts[0] === 'block' && parts[1]) return viewBlock(token, parts[1]);
+    if (parts[0] === 'tx' && parts[1]) return viewTx(token, parts[1]);
+    if (parts[0] === 'address' && parts[1]) return viewAddress(token, parts[1]);
+    if (parts[0] === 'hash' && parts[1]) {
+      const r = await Data.search(parts[1]);
+      if (r.type === 'block') return location.replace(`#/block/${parts[1]}`);
+      if (r.type === 'tx') return location.replace(`#/tx/${parts[1]}`);
+      return notFound('Nothing found', 'No block or transaction has this hash.');
+    }
+    notFound('Page not found', 'This explorer page does not exist.');
+  } catch (e) {
+    if (token === routeToken) app.innerHTML = `<section class="page"><div class="notice" role="alert"><strong>Could not load this page</strong><p class="muted" style="margin-top:6px">${esc(e.message)}</p></div></section>`;
+  }
+}
+
+$('#search-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const q = $('#search-input').value.trim();
+  if (!q) return;
+  const r = await Data.search(q);
+  if (r.invalid) return notFound('Invalid address', 'Addresses are 64 hexadecimal characters.');
+  if (r.type === 'block') location.hash = `#/block/${r.id}`;
+  else if (r.type === 'tx') location.hash = `#/tx/${r.id}`;
+  else if (r.type === 'hash') location.hash = `#/hash/${r.id}`;
+  else location.hash = `#/address/${r.id}`;
+  $('#search-input').value = '';
+});
+
+app.addEventListener('click', async e => {
+  const btn = e.target.closest('[data-copy]');
+  if (!btn) return;
+  try { await navigator.clipboard.writeText(btn.dataset.copy); btn.textContent = 'Copied'; setTimeout(() => btn.innerHTML = ICON.copy + ' Copy', 1500); }
+  catch { btn.textContent = 'Select to copy'; }
+});
+
+window.addEventListener('hashchange', route);
+$('#mode-badge').hidden = DATA_SOURCE !== 'mock';
+Data.status().then(setNet).catch(() => { $('#net-pill').className = 'pill bad'; $('#net-text').textContent = 'Node offline'; });
+route();
+</script>
+</body>
+</html>
