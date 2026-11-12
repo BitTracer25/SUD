@@ -1,7 +1,11 @@
 [package]
-name = "pqc_wallet"
+name = "sud-node"
 version = "0.1.1"
 edition = "2024"
+
+[workspace]
+members = [".", "crates/sud-core", "src-tauri"]
+resolver = "2"
 
 # Standalone binary definitions
 [[bin]]
@@ -13,6 +17,7 @@ name = "pqc_cli"
 path = "src/bin/pqc_cli.rs"
 
 [dependencies]
+pqc_wallet = { path = "crates/sud-core" }
 # --- Post-Quantum & Classical Cryptography ---
 # Falcon-512 (NIST FN-DSA family) lattice-based signatures: small keys and signatures
 pqcrypto-falcon = "0.4"

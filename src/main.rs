@@ -1,14 +1,4 @@
-pub mod block;
-pub mod blockchain;
-pub mod crypto;
-pub mod keystore;
-pub mod ledger;
-pub mod mempool;
-pub mod miner;
-pub mod network;
-pub mod rpc;
-pub mod storage;
-pub mod transaction;
+use pqc_wallet::{block, blockchain, crypto, keystore, ledger, mempool, miner, network, rpc, transaction};
 
 use blockchain::Blockchain;
 use crypto::KeyPair;
