@@ -274,3 +274,19 @@ impl Blockchain {
         Ok(orphaned_txs)
     }
 }
+
+
+/// Shared genesis address: the genesis block pays this address.
+pub fn genesis_address() -> [u8; 32] {
+    *blake3::hash(b"QUANTUM_GENESIS_SHARED_ADDRESS").as_bytes()
+}
+
+/// Transactions in the genesis block. Every node and app must use exactly this list,
+/// otherwise they build different genesis blocks and end up on different chains.
+pub fn genesis_transactions() -> Vec<crate::transaction::Transaction> {
+    use crate::transaction::{Transaction, TxOutput};
+    vec![Transaction {
+        inputs: vec![],
+        outputs: vec![TxOutput { recipient_address: genesis_address(), amount: 100 }],
+    }]
+}

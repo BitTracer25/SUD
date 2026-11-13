@@ -362,9 +362,95 @@
         .empty strong { color: var(--text); font-weight: 600; }
         .copy-btn { padding: 8px 14px; min-height: 36px; font-size: 13px; }
 
-        /* Respect reduced motion */
+        /* ---------- Animations (tied to events; off when reduced motion is set) ---------- */
+        .live-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--dim); margin-left: 10px; vertical-align: middle; }
+        .live-dot.on { background: var(--ember); animation: pulse 1.8s ease-in-out infinite; }
+        .block-strip { display: flex; gap: 10px; overflow-x: auto; padding: 6px 2px 12px; min-height: 104px; align-items: flex-end; }
+        .strip-block { flex: none; display: grid; justify-items: center; gap: 6px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
+        .strip-block .strip-glyph svg { width: 44px; height: 44px; display: block; }
+        .strip-h { font: 500 12px var(--mono); color: var(--muted); }
+        .strip-block.is-new { animation: blockIn .7s cubic-bezier(.2,.8,.2,1) both; border-color: var(--ember); box-shadow: 0 8px 24px -10px rgba(255,138,61,.55); }
+        @keyframes blockIn { from { opacity: 0; transform: translateY(14px) scale(.92); } to { opacity: 1; transform: none; } }
+        .tx-table tr.row-enter { animation: rowIn .8s ease-out; }
+        @keyframes rowIn { from { opacity: 0; background: rgba(255,138,61,.14); transform: translateX(-10px); } to { opacity: 1; background: transparent; transform: none; } }
+        .tx-steps { display: flex; gap: 8px; flex-wrap: wrap; font-size: 13px; color: var(--muted); align-items: center; }
+        .tx-steps span { display: inline-flex; align-items: center; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; transition: color .3s, border-color .3s; }
+        .tx-steps span.done { color: var(--ok); border-color: var(--ok); }
+        .tx-steps span.active { color: var(--ember); border-color: var(--ember); animation: pulse 1.4s ease-in-out infinite; }
+
+        /* ---------- Motion system ----------
+           Tokens: strong ease-out for entrances and feedback, ease-in-out for things that move on screen.
+           UI durations stay under 300ms. Movement uses transform and opacity only. */
+        :root {
+            --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+            --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+            --dur-press: 140ms;
+            --dur-base: 240ms;
+        }
+        @keyframes viewIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+        @keyframes fadeOnly { from { opacity: 0; } to { opacity: 1; } }
+        .view.active > * {
+            animation: viewIn 280ms var(--ease-out) both;
+            animation-delay: calc(var(--i, 0) * 45ms);
+        }
+        .nav { position: relative; }
+        .nav-pill {
+            position: absolute; left: 0; right: 0; top: 0; height: 44px; border-radius: 8px;
+            background: var(--raised); box-shadow: inset 2px 0 0 var(--ember);
+            transition: transform 320ms var(--ease-in-out), height 320ms var(--ease-in-out), opacity 200ms ease;
+            opacity: 0; pointer-events: none;
+        }
+        .nav-btn { position: relative; z-index: 1; transition: color 160ms ease, background-color 160ms ease; }
+        .nav-btn.active { background: transparent; box-shadow: none; }
+        .btn { transition: transform var(--dur-press) var(--ease-out), border-color 160ms ease, color 160ms ease, filter 160ms ease, background-color 160ms ease; }
+        .btn:active:not(:disabled) { transform: scale(0.97); }
+        .input { transition: border-color 160ms ease, box-shadow 220ms ease; }
+        .pill { transition: color 220ms ease, border-color 220ms ease; }
+        .toast {
+            animation: none;
+            opacity: 0; transform: translateX(18px);
+            transition: opacity var(--dur-base) var(--ease-out), transform var(--dur-base) var(--ease-out);
+        }
+        .toast.show { opacity: 1; transform: none; }
+        .toast.leaving { opacity: 0; transform: translateX(18px); transition-duration: 180ms; }
+        @keyframes sheen { to { transform: translateX(100%); } }
+        @keyframes breathe { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+        .is-mining .miner-hero { position: relative; overflow: hidden; }
+        .is-mining .miner-hero::after {
+            content: ""; position: absolute; inset: 0; pointer-events: none;
+            background: linear-gradient(100deg, transparent 35%, rgba(255,138,61,0.10) 50%, transparent 65%);
+            transform: translateX(-100%); animation: sheen 2.8s linear infinite;
+        }
+        .is-mining .lattice .node.live { animation: breathe 2.6s ease-in-out infinite; }
+        .is-mining .lattice .node.live:nth-child(3n) { animation-delay: 0.4s; }
+        .is-mining .lattice .node.live:nth-child(4n) { animation-delay: 0.9s; }
+        @media (hover: hover) and (pointer: fine) {
+            .nav-btn:hover { background: var(--panel); }
+            .btn:hover:not(:disabled) { filter: brightness(1.06); }
+        }
+        .strip-block.is-new { animation: blockIn 420ms var(--ease-out) both; }
+        .tx-table tr.row-enter { animation: rowIn 520ms var(--ease-out); }
+
+        /* ---------- Chain strip: blocks joined by links; the block being mined is dashed ---------- */
+        .strip-link { flex: none; align-self: center; width: 26px; height: 2px; margin: 0 2px; background: var(--line); border-radius: 2px; position: relative; overflow: hidden; }
+        .strip-link.is-new { background: transparent; }
+        .strip-link.is-new::after { content: ""; position: absolute; inset: 0; background: var(--ember); transform-origin: left center; animation: drawLink 420ms var(--ease-out) both; }
+        @keyframes drawLink { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+        .strip-link.pending { background: repeating-linear-gradient(90deg, var(--lattice) 0 6px, transparent 6px 10px); opacity: 0.85; animation: dashFlow 0.9s linear infinite; }
+        @keyframes dashFlow { to { background-position: 10px 0; } }
+        .strip-block.candidate { border-style: dashed; border-color: var(--lattice); background: transparent; }
+        .strip-block.candidate .strip-glyph svg { width: 44px; height: 44px; display: block; }
+        .strip-block.candidate .lattice .node,
+        .strip-block.candidate .lattice .node.live { fill: var(--ember); }
+        .strip-sub { font: 500 11px var(--mono); color: var(--muted); }
+        .block-strip { align-items: center; }
+
+        /* Respect reduced motion: no movement, instant state changes, fades kept */
         @media (prefers-reduced-motion: reduce) {
-            *, *::before, *::after { animation: none !important; transition: none !important; }
+            *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+            .view.active > * { animation-name: fadeOnly !important; animation-duration: 200ms !important; animation-delay: 0ms !important; }
+            .is-mining .miner-hero::after { display: none; }
+            .is-mining .lattice .node.live { animation: none !important; }
         }
     </style>
 </head>
@@ -395,9 +481,9 @@
             <span>SUD Chain</span>
         </div>
         <nav class="nav" aria-label="Sections">
+            <span class="nav-pill" aria-hidden="true"></span>
             <button class="nav-btn active" data-target="view-wallet" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H18a2 2 0 0 1 2 2v1"/><rect x="3" y="7.5" width="18" height="12" rx="2.5"/><circle cx="16.5" cy="13.5" r="1"/></svg><span>Wallet</span></button>
             <button class="nav-btn" data-target="view-miner"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></svg><span>Mining</span></button>
-            <button class="nav-btn" data-target="view-explorer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="8.5" y="14" width="7" height="7" rx="1.5"/></svg><span>Explorer</span></button>
             <button class="nav-btn" data-target="view-node"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><path d="M7 7h.01M7 17h.01"/></svg><span>Node</span></button>
         </nav>
         <div class="side-foot" id="side-foot"><span class="live"></span><span id="side-status">Not connected</span></div>
@@ -450,6 +536,7 @@
                 </div>
                 <div class="row end">
                     <p class="err" id="send-err" role="alert" style="margin-right:auto;"></p>
+                    <div class="tx-steps" id="tx-steps" aria-live="polite" hidden><span data-step="1">Signed</span><span data-step="2">Sent to node</span><span data-step="3">In mempool</span></div>
                     <button class="btn primary" id="btn-send">Sign and send</button>
                 </div>
             </section>
@@ -473,12 +560,16 @@
         <main class="content view" id="view-miner">
             <section class="card miner-hero">
                 <div>
-                    <h2>Mining</h2>
+                    <h2>Mining <span class="live-dot" id="mining-dot" aria-hidden="true"></span></h2>
                     <p class="sub">Hashing runs on this device. Blocks you find are sent to peers.</p>
                 </div>
                 <button class="btn toggle" id="btn-mine-toggle" aria-pressed="false">Start mining</button>
             </section>
 
+            <section class="card" aria-labelledby="strip-title">
+                <div class="card-head"><h2 id="strip-title">Blocks on this node</h2><span class="mono" id="latest-hash"></span></div>
+                <div class="block-strip" id="block-strip" role="list"></div>
+            </section>
             <div class="grid-2">
                 <section class="card">
                     <div class="card-head">
@@ -498,19 +589,12 @@
             </div>
         </main>
 
-        <!-- EXPLORER -->
-        <main class="content view" id="view-explorer">
-            <section class="card">
-                <div class="card-head">
-                    <h2>Latest blocks</h2>
-                    <span class="sub">Select a block to inspect it</span>
-                </div>
-                <div class="chain" id="explorer-blocks" aria-busy="true" aria-label="Loading blocks"><div class="skeleton-row"><div class="skeleton" style="width:40%"></div><div class="skeleton" style="width:70%"></div></div><div class="skeleton-row"><div class="skeleton" style="width:40%"></div><div class="skeleton" style="width:70%"></div></div><div class="skeleton-row"><div class="skeleton" style="width:40%"></div><div class="skeleton" style="width:70%"></div></div><div class="skeleton-row"><div class="skeleton" style="width:40%"></div><div class="skeleton" style="width:70%"></div></div></div>
-            </section>
-        </main>
-
         <!-- NODE -->
         <main class="content view" id="view-node">
+            <section class="card">
+                <div class="card-head"><h2>Local node</h2><button class="btn primary" id="btn-start-node">Start node</button></div>
+                <p class="sub">The wallet talks to the node at <span class="mono" id="node-api-url"></span>. Start the node if it is not running; it asks for its password in its own window.</p>
+            </section>
             <section class="card">
                 <p class="label">Node identity</p>
                 <div class="row" style="align-items:flex-start;">
@@ -536,17 +620,6 @@
                 <p class="err" id="dial-err" role="alert"></p>
             </section>
         </main>
-    </div>
-</div>
-
-<!-- BLOCK INSPECTOR -->
-<div class="modal-overlay" id="block-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
-    <div class="modal-card">
-        <div class="modal-header">
-            <h2 id="modal-title">Block</h2>
-            <button class="close-btn" id="modal-close" aria-label="Close">&times;</button>
-        </div>
-        <div id="modal-body"></div>
     </div>
 </div>
 
@@ -601,11 +674,14 @@
     function toast(message, kind = '') {
         const el = document.createElement('div');
         el.className = `toast ${kind}`;
+        el.setAttribute('role', 'status');
         el.textContent = message;
         $('toasts').appendChild(el);
+        requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('show')));
         setTimeout(() => {
-            el.classList.add('out');
-            setTimeout(() => el.remove(), 260);
+            el.classList.remove('show');
+            el.classList.add('leaving');
+            setTimeout(() => el.remove(), 200);
         }, 4000);
     }
 
@@ -627,7 +703,8 @@
             btn.classList.add('active');
             btn.setAttribute('aria-current', 'page');
             $(btn.dataset.target).classList.add('active');
-            if (btn.dataset.target === 'view-explorer') pollExplorer(true);
+            placePill(btn);
+            staggerChildren($(btn.dataset.target));
             if (btn.dataset.target === 'view-wallet') pollTransactions();
         });
     });
@@ -688,6 +765,173 @@
     $('btn-auth').addEventListener('click', submitAuth);
     $('auth-password').addEventListener('keydown', e => { if (e.key === 'Enter') submitAuth(); });
     initAuth();
+    requestAnimationFrame(() => {
+        placePill(document.querySelector('.nav-btn.active'));
+        staggerChildren(document.querySelector('.view.active'));
+    });
+
+    /* ---------- ANIMATIONS ----------
+       Motion follows real events only: a new block, a new transaction, a balance change.
+       Everything is skipped when the user has asked for reduced motion. */
+    const REDUCE_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const HEX = '0123456789abcdef';
+    const shownNumbers = {};
+
+    function tweenNumber(id, to, unit = 'SUD') {
+        const el = $(id);
+        const from = shownNumbers[id] ?? to;
+        shownNumbers[id] = to;
+        const write = v => { el.innerHTML = `${fmt(Math.round(v))} <small>${unit}</small>`; };
+        if (REDUCE_MOTION || from === to) { write(to); return; }
+        const start = performance.now();
+        const step = now => {
+            const t = Math.min(1, (now - start) / 600);
+            write(from + (to - from) * (1 - Math.pow(1 - t, 3)));
+            if (t < 1) requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
+    }
+
+    // Shows the hash resolving character by character, like a block being sealed.
+    function scrambleHash(el, final) {
+        if (REDUCE_MOTION) { el.textContent = final; return; }
+        let frame = 0;
+        const total = 16;
+        const timer = setInterval(() => {
+            frame++;
+            const done = Math.floor((frame / total) * final.length);
+            let rest = '';
+            for (let k = done; k < final.length; k++) rest += HEX[Math.random() * 16 | 0];
+            el.textContent = final.slice(0, done) + rest;
+            if (frame >= total) { clearInterval(timer); el.textContent = final; }
+        }, 35);
+    }
+
+    const blockStrip = [];
+    let lastTipHeight = null;
+
+    let nonceAtTip = null;
+    let candidateTimer = null;
+
+    // Cycles the hash area of the block being mined, like a miner trying nonces.
+    function startCandidateTicker() {
+        if (candidateTimer || REDUCE_MOTION) return;
+        candidateTimer = setInterval(() => {
+            const el = $('cand-glyph');
+            if (!el) return;
+            el.innerHTML = latticeSVG(randomHash());
+        }, 110);
+    }
+    function randomHash() {
+        let out = '';
+        for (let k = 0; k < 64; k++) out += HEX[Math.random() * 16 | 0];
+        return out;
+    }
+
+    function stopCandidateTicker() {
+        if (candidateTimer) { clearInterval(candidateTimer); candidateTimer = null; }
+    }
+
+    // The chain strip: blocks joined by links, and optionally the next block being mined.
+    function renderBlockStrip(candidate) {
+        const host = $('block-strip');
+        const items = blockStrip.slice(-11);
+        let html = items.map((b, idx) => {
+            const link = idx > 0 ? `<span class="strip-link${b.fresh ? ' is-new' : ''}" aria-hidden="true"></span>` : '';
+            return link +
+                `<div class="strip-block${b.fresh ? ' is-new' : ''}" role="listitem" title="Block #${fmt(b.height)}">` +
+                `<span class="strip-glyph" aria-hidden="true">${latticeSVG(b.hash)}</span>` +
+                `<span class="strip-h">#${fmt(b.height)}</span></div>`;
+        }).join('');
+        if (candidate) {
+            html += '<span class="strip-link pending" aria-hidden="true"></span>' +
+                `<div class="strip-block candidate" role="listitem" aria-label="Block #${fmt(candidate.height)} being mined">` +
+                `<span class="strip-glyph lattice" id="cand-glyph" aria-hidden="true">${latticeSVG(randomHash())}</span>` +
+                `<span class="strip-h">#${fmt(candidate.height)}</span></div>`;
+        }
+        host.innerHTML = html;
+        blockStrip.forEach(b => { b.fresh = false; });
+        host.scrollLeft = host.scrollWidth;
+        if (candidate) startCandidateTicker(); else stopCandidateTicker();
+    }
+
+    function candidateFor(tipHeight, attempts) {
+        return { height: tipHeight + 1, attempts };
+    }
+
+    // Called on every status poll. Keeps the chain and the block being mined in step with the node.
+    function noteTip(status) {
+        const h = status.height;
+        const nonces = Number(status.nonces || 0);
+        const mining = !!status.is_mining;
+
+        if (lastTipHeight === null) {
+            lastTipHeight = h;
+            nonceAtTip = nonces;
+            blockStrip.push({ height: h, hash: status.tip_hash, fresh: false });
+            $('latest-hash').textContent = shortHash(status.tip_hash);
+            renderBlockStrip(mining ? candidateFor(h, 0) : null);
+            return;
+        }
+        if (h > lastTipHeight) {
+            lastTipHeight = h;
+            nonceAtTip = nonces;
+            blockStrip.push({ height: h, hash: status.tip_hash, fresh: true });
+            scrambleHash($('latest-hash'), shortHash(status.tip_hash));
+            if (mining) toast(`Block #${fmt(h)} found and linked to the chain`, 'ok');
+            renderBlockStrip(mining ? candidateFor(h, 0) : null);
+            return;
+        }
+        if (h < lastTipHeight) {
+            // The chain moved back (reorganisation): drop the blocks that are no longer on it.
+            lastTipHeight = h;
+            nonceAtTip = nonces;
+            while (blockStrip.length && blockStrip[blockStrip.length - 1].height > h) blockStrip.pop();
+            renderBlockStrip(mining ? candidateFor(h, 0) : null);
+            return;
+        }
+        // Same tip: make sure the block being mined is shown while mining, and removed when not.
+        const shown = document.getElementById('cand-glyph');
+        if (mining && !shown) renderBlockStrip(candidateFor(h, 0));
+        else if (!mining && shown) renderBlockStrip(null);
+    }
+
+    // Send progress: 1 signing, 2 sent to node, 3 in mempool. Passing 4 marks all done; 0 hides it.
+    function setStep(n) {
+        const box = $('tx-steps');
+        box.hidden = n === 0;
+        box.querySelectorAll('span').forEach(s => {
+            const k = Number(s.dataset.step);
+            s.className = k < n ? 'done' : (k === n ? 'active' : '');
+        });
+    }
+
+    // Highlights transactions that were not on screen before.
+    const seenTx = new Set();
+    let firstTxLoad = true;
+    function markNewRows(hashes) {
+        const rows = $('tx-table-body').rows;
+        hashes.forEach((hash, i) => {
+            if (seenTx.has(hash)) return;
+            seenTx.add(hash);
+            if (!firstTxLoad && rows[i]) rows[i].classList.add('row-enter');
+        });
+        firstTxLoad = false;
+    }
+
+    // Moves the highlight to the chosen tab. Uses transform, so the glide stays smooth.
+    function placePill(btn) {
+        const pill = document.querySelector('.nav-pill');
+        if (!btn || !pill) return;
+        pill.style.height = `${btn.offsetHeight}px`;
+        pill.style.transform = `translateY(${btn.offsetTop}px)`;
+        pill.style.opacity = '1';
+    }
+
+    // Gives each direct child of a screen a small delay, so the content settles in order.
+    function staggerChildren(view) {
+        [...view.children].forEach((child, i) => child.style.setProperty('--i', Math.min(i, 6)));
+    }
 
     /* ---------- NODE STATUS + MINER ---------- */
     let lastAddress = null;
@@ -700,6 +944,8 @@
         const btn = $('btn-mine-toggle');
         btn.setAttribute('aria-pressed', String(on));
         btn.textContent = on ? 'Stop mining' : 'Start mining';
+        $('mining-dot').classList.toggle('on', on);
+        document.body.classList.toggle('is-mining', on);
         lastMiningState = on;
     }
 
@@ -715,6 +961,7 @@
             if (!status) return;
 
             $('status-height').textContent = `#${fmt(status.height)}`;
+            noteTip(status);
             $('miner-height').textContent = `#${fmt(status.height)}`;
             $('miner-diff').textContent = fmt(status.difficulty);
 
@@ -742,8 +989,8 @@
                 $('node-address').textContent = status.address;
             }
 
-            $('wallet-spendable').innerHTML = `${fmt(status.spendable)} <small>SUD</small>`;
-            $('wallet-maturing').innerHTML = `${fmt(status.maturing)} <small>SUD</small>`;
+            tweenNumber('wallet-spendable', status.spendable);
+            tweenNumber('wallet-maturing', status.maturing);
             $('hero').classList.toggle('pending', status.maturing > 0);
 
             // Real progress from the node: confirmations left on the nearest reward.
@@ -778,7 +1025,11 @@
             $('node-mempool').textContent = `${fmt(status.mempool_count)} transactions`;
             $('node-p2p').textContent = status.p2p_address;
         } catch (e) {
-            console.error('Failed to fetch node status:', e);
+            // Node not reachable: show it instead of a silent failure.
+            $('status-sync-text').textContent = 'Node offline';
+            $('status-sync').className = 'pill bad';
+            $('side-status').textContent = 'Node not running';
+            $('side-foot').classList.remove('on');
         }
     }
     setInterval(pollNodeStatus, 2000);
@@ -794,103 +1045,14 @@
         }
     });
 
-    /* ---------- EXPLORER ---------- */
-    let explorerKey = '';
-    let seenHeights = null;
-
-    async function pollExplorer(force = false) {
-        if (!$('view-explorer').classList.contains('active') && !force) return;
+    $('btn-start-node').addEventListener('click', async () => {
         try {
-            const blocks = await invoke('get_chain_explorer');
-            if (!blocks) return;
-            if (blocks.length === 0) {
-                $('explorer-blocks').removeAttribute('aria-busy');
-                $('explorer-blocks').innerHTML = `<div class="empty">${ICON_EMPTY_BLOCKS}<strong>No blocks yet</strong><span>The chain will appear here once the node has blocks to show.</span></div>`;
-                return;
-            }
-
-            const key = `${blocks[0].height}:${blocks.length}`;
-            if (key === explorerKey && !force) return;
-            explorerKey = key;
-
-            const firstLoad = seenHeights === null;
-            const fresh = new Set(blocks.map(b => b.height));
-            const newOnes = firstLoad ? new Set() : new Set([...fresh].filter(h => !seenHeights.has(h)));
-            seenHeights = fresh;
-
-            $('explorer-blocks').innerHTML = blocks.map(b => `
-                <button class="chain-item${newOnes.has(b.height) ? ' is-new' : ''}" data-height="${b.height}">
-                    <span class="chain-node" aria-hidden="true"></span>
-                    <span class="chain-lattice lattice">${latticeSVG(b.hash)}</span>
-                    <span class="chain-main">
-                        <span class="chain-title">Block #${fmt(b.height)}</span>
-                        <span class="addr-sm">${shortHash(b.hash)}</span>
-                        <span class="sub">${b.tx_count} ${b.tx_count === 1 ? 'transaction' : 'transactions'} · difficulty ${b.difficulty} · ${new Date(Number(b.timestamp)).toLocaleString()}</span>
-                    </span>
-                </button>`).join('');
-
-            $('explorer-blocks').removeAttribute('aria-busy');
-            document.querySelectorAll('.chain-item').forEach(row => {
-                row.addEventListener('click', () => openBlockModal(Number(row.dataset.height)));
-            });
+            toast(await invoke('start_node'), 'ok');
         } catch (e) {
-            console.error('Failed to fetch explorer data:', e);
+            toast(String(e), 'err');
         }
-    }
-    setInterval(() => pollExplorer(false), 2000);
-
-    async function openBlockModal(height) {
-        try {
-            const data = await invoke('get_block_details', { height });
-            $('modal-title').textContent = `Block #${fmt(data.height)}`;
-
-            let html = `
-                <div class="modal-meta">
-                    <div class="kv"><span>Hash</span><span class="addr">${data.hash}</span></div>
-                    <div class="kv"><span>Merkle root</span><span class="addr">${data.merkle_root}</span></div>
-                    <div class="kv"><span>Nonce · difficulty · time</span><span>${fmt(data.nonce)} · ${data.difficulty} · ${new Date(Number(data.timestamp)).toLocaleString()}</span></div>
-                </div>
-                <h3 style="margin:18px 0 4px;">Transactions (${data.transactions.length})</h3>`;
-
-            data.transactions.forEach((tx, idx) => {
-                html += `
-                    <div class="tx-card">
-                        <div class="tx-card-head">
-                            <strong>Transaction ${idx} ${tx.is_coinbase ? '<span class="tag reward">Coinbase</span>' : ''}</strong>
-                            <span class="addr-sm" title="${tx.tx_hash}">${shortHash(tx.tx_hash)}</span>
-                        </div>`;
-
-                if (!tx.is_coinbase) {
-                    html += `<p class="sub">Inputs and Falcon-512 signatures</p>`;
-                    tx.inputs.forEach((inp, i) => {
-                        html += `
-                            <div>
-                                <span class="sub">Input ${i} · ${shortHash(inp.prev_tx_hash)} #${inp.output_index}</span>
-                                <div class="sig-box">Public key: ${inp.public_key}</div>
-                                <div class="sig-box">Signature: ${inp.signature}</div>
-                            </div>`;
-                    });
-                }
-
-                html += `<p class="sub">Outputs</p>`;
-                tx.outputs.forEach((out, o) => {
-                    html += `<div class="kv" style="padding:8px 0;"><span>Output ${o}</span><span><strong>${fmt(out.amount)} SUD</strong> → <span class="addr-sm">${shortHash(out.recipient)}</span></span></div>`;
-                });
-                html += `</div>`;
-            });
-
-            $('modal-body').innerHTML = html;
-            $('block-modal').classList.add('active');
-            $('modal-close').focus();
-        } catch (e) {
-            toast(`Could not load block: ${e}`, 'err');
-        }
-    }
-
-    function closeModal() { $('block-modal').classList.remove('active'); }
-    $('modal-close').addEventListener('click', closeModal);
-    $('block-modal').addEventListener('click', e => { if (e.target.id === 'block-modal') closeModal(); });
-    document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+    });
+    $('node-api-url').textContent = 'http://127.0.0.1:8080';
 
     /* ---------- WALLET ACTIVITY ---------- */
     let lastTxKey = '';
@@ -920,6 +1082,7 @@
                         <td class="amt ${outgoing ? 'out' : 'in'}">${outgoing ? '−' : '+'}${fmt(tx.amount)} SUD</td>
                     </tr>`;
             }).join('');
+            markNewRows(txs.map(t => t.tx_hash));
         } catch (e) {
             console.error('Failed to fetch transaction history:', e);
         }
@@ -950,18 +1113,22 @@
 
         btn.disabled = true;
         btn.textContent = 'Signing…';
+        setStep(1);
         try {
             const txId = await invoke('send_transaction', { to, amount, fee });
+            setStep(4);
             toast(`Sent ${fmt(amount)} SUD. Transaction ${shortHash(txId)} is in the mempool.`, 'ok');
             $('send-to').value = '';
             $('send-amount').value = '';
             lastTxKey = '';
             pollTransactions();
         } catch (e) {
+            setStep(0);
             errEl.textContent = typeof e === 'string' ? e : 'Could not send the transaction.';
         } finally {
             btn.disabled = false;
             btn.textContent = 'Sign and send';
+            setTimeout(() => setStep(0), 2500);
         }
     });
 

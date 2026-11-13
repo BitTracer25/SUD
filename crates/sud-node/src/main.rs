@@ -1,14 +1,7 @@
-pub mod block;
-pub mod blockchain;
-pub mod crypto;
-pub mod keystore;
-pub mod ledger;
-pub mod mempool;
-pub mod miner;
-pub mod network;
-pub mod rpc;
-pub mod storage;
-pub mod transaction;
+use pqc_wallet::{block, blockchain, crypto, keystore, ledger, mempool, miner, network, rpc, transaction};
+mod api;
+use api::ApiState;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use blockchain::Blockchain;
 use crypto::KeyPair;
@@ -78,7 +71,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         "9000".to_string()
     };
 
-    let genesis_address = *blake3::hash(b"QUANTUM_GENESIS_SHARED_ADDRESS").as_bytes();
+    let api_port: u16 = args.get(3).and_then(|p| p.parse().ok()).unwrap_or(8080);
+    let api_token = api::load_or_create_token(db_path)?;
+    println!("[API] Control token saved to {}/api_token", db_path);
+
+    let genesis_address = pqc_wallet::blockchain::genesis_address();
 
     let wallet_path = format!("{}/wallet.key", db_path);
     let local_keys = keystore::open_or_create_node_wallet(&wallet_path)?;
@@ -90,16 +87,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         address: local_addr,
     };
 
-    let genesis_tx = Transaction {
-        inputs: vec![],
-        outputs: vec![TxOutput {
-            recipient_address: genesis_address,
-            amount: 100,
-        }],
-    };
 
     let difficulty = 2;
-    let chain = Arc::new(Mutex::new(Blockchain::new(difficulty, vec![genesis_tx], db_path)));
+    let chain = Arc::new(Mutex::new(Blockchain::new(difficulty, pqc_wallet::blockchain::genesis_transactions(), db_path)));
     let mempool = Arc::new(Mutex::new(Mempool::new()));
 
     let mut p2p = P2PNode::new().await?;
@@ -114,6 +104,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let rpc_bind_addr = format!("127.0.0.1:{}", rpc_port);
 
     let (rpc_tx_sender, mut rpc_tx_receiver) = tokio::sync::mpsc::unbounded_channel::<Transaction>();
+    let api_tx_sender = rpc_tx_sender.clone();
+    let (api_dial_tx, mut api_dial_rx) = tokio::sync::mpsc::unbounded_channel::<String>();
+    let peer_count = Arc::new(AtomicUsize::new(0));
 
     tokio::spawn(async move {
         if let Ok(listener) = TcpListener::bind(&rpc_bind_addr).await {
@@ -183,12 +176,32 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     std::io::stdout().flush().unwrap();
 
     let (miner_ctrl, miner_enabled, miner_cancel_token, nonces_computed, blocks_found) = miner::MinerController::new();
+    let miner_ctrl = Arc::new(miner_ctrl);
+
+    // Start the HTTP API (explorer and desktop apps). It shares the chain, mempool and miner.
+    // Mining reward address: the node's own wallet by default, changeable through the API.
+    let reward_address = Arc::new(Mutex::new(my_wallet.address));
+    let api_state = ApiState {
+        chain: Arc::clone(&chain),
+        mempool: Arc::clone(&mempool),
+        miner: Arc::clone(&miner_ctrl),
+        tx_sender: api_tx_sender,
+        dial_tx: api_dial_tx,
+        reward_address: Arc::clone(&reward_address),
+        token: Arc::new(api_token.clone()),
+        peer_count: Arc::clone(&peer_count),
+    };
+    tokio::spawn(async move {
+        if let Err(e) = api::serve(api_state, api_port).await {
+            println!("[API] Server stopped: {}", e);
+        }
+    });
     let (block_sender, mut block_receiver) = tokio::sync::mpsc::unbounded_channel::<block::Block>();
 
     miner::spawn_miner_worker(
         Arc::clone(&chain),
         Arc::clone(&mempool),
-        Arc::new(Mutex::new(my_wallet.address)),
+        Arc::clone(&reward_address),
         miner_enabled,
         Arc::clone(&miner_cancel_token),
         nonces_computed,
@@ -197,6 +210,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     );
 
     loop {
+        // Keep the peer count current for the API's status endpoint.
+        peer_count.store(p2p.swarm.connected_peers().count(), Ordering::Relaxed);
+
         tokio::select! {
             line_result = reader.next_line() => {
                 let text = match line_result {
@@ -499,6 +515,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 std::io::stdout().flush().unwrap();
             }
 
+            Some(addr_text) = api_dial_rx.recv() => {
+                match addr_text.parse::<libp2p::Multiaddr>() {
+                    Ok(addr) => match p2p.swarm.dial(addr.clone()) {
+                        Ok(_) => println!("[API] Dialing peer at {}", addr),
+                        Err(e) => println!("[API] Dial failed: {}", e),
+                    },
+                    Err(e) => println!("[API] Invalid multiaddr: {}", e),
+                }
+            }
             Some(rpc_tx) = rpc_tx_receiver.recv() => {
                 println!("\n[RPC] Received transaction from CLI client! Gossiping to P2P network...");
                 if let Err(e) = p2p.broadcast_transaction(&rpc_tx) {
