@@ -60,14 +60,35 @@ fn agent() -> &'static ureq::Agent {
     })
 }
 
+/// Settings file: node address and an optional API token for a node that is not on this PC.
+fn config_path() -> PathBuf {
+    app_dir().join("config.json")
+}
+
+fn load_config() -> Value {
+    std::fs::read_to_string(config_path())
+        .ok()
+        .and_then(|t| serde_json::from_str::<Value>(&t).ok())
+        .unwrap_or_else(|| json!({}))
+}
+
 fn api_url() -> String {
-    std::env::var("SUD_API_URL").unwrap_or_else(|_| DEFAULT_API_URL.to_string())
+    load_config()["apiUrl"]
+        .as_str()
+        .filter(|s| !s.trim().is_empty())
+        .map(|s| s.trim().trim_end_matches('/').to_string())
+        .or_else(|| std::env::var("SUD_API_URL").ok())
+        .unwrap_or_else(|| DEFAULT_API_URL.to_string())
 }
 
 fn api_token() -> Result<String, String> {
+    let saved = load_config()["apiToken"].as_str().unwrap_or("").trim().to_string();
+    if !saved.is_empty() {
+        return Ok(saved);
+    }
     std::fs::read_to_string(node_dir().join("api_token"))
         .map(|t| t.trim().to_string())
-        .map_err(|_| "The node has not created its API token. Start the node first.".to_string())
+        .map_err(|_| "No API token. Start the local node, or enter the node's token in Settings.".to_string())
 }
 
 fn http_error(e: ureq::Error) -> String {
@@ -291,6 +312,31 @@ async fn dial_peer(peer_addr: String) -> Result<String, String> {
     Ok("Connection request sent.".to_string())
 }
 
+#[tauri::command]
+fn get_settings() -> Value {
+    let cfg = load_config();
+    json!({
+        "apiUrl": api_url(),
+        "tokenSaved": !cfg["apiToken"].as_str().unwrap_or("").is_empty(),
+    })
+}
+
+#[tauri::command]
+fn save_settings(api_url: String, api_token: String) -> Result<(), String> {
+    let url = api_url.trim().trim_end_matches('/').to_string();
+    if !(url.starts_with("http://") || url.starts_with("https://")) {
+        return Err("Node address must start with http:// or https://".to_string());
+    }
+    let mut cfg = load_config();
+    cfg["apiUrl"] = json!(url);
+    let token = api_token.trim();
+    if !token.is_empty() {
+        cfg["apiToken"] = json!(token); // empty means: keep the saved token
+    }
+    let text = serde_json::to_string_pretty(&cfg).map_err(|e| e.to_string())?;
+    std::fs::write(config_path(), text).map_err(|e| e.to_string())
+}
+
 /// Starts the node in its own console window, where it asks for its password.
 #[tauri::command]
 fn start_node() -> Result<String, String> {
@@ -394,6 +440,8 @@ fn main() {
             toggle_mining,
             dial_peer,
             start_node,
+            get_settings,
+            save_settings,
         ])
         .run(tauri::generate_context!())
         .expect("error while running SUD Chain");

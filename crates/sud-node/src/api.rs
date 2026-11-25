@@ -35,6 +35,7 @@ pub struct ApiState {
     pub reward_address: Arc<Mutex<[u8; 32]>>,
     pub token: Arc<String>,
     pub peer_count: Arc<AtomicUsize>,
+    pub peers: Arc<std::sync::Mutex<Vec<String>>>,
 }
 
 type ApiError = (StatusCode, Json<Value>);
@@ -74,7 +75,7 @@ pub fn router(state: ApiState) -> Router {
         .route("/api/mempool", get(mempool))
         .route("/api/address/{addr}", get(address))
         .route("/api/utxos/{addr}", get(utxos))
-        .route("/api/peers", post(add_peer))
+        .route("/api/peers", get(list_peers).post(add_peer))
         .route("/api/mining/reward", post(set_reward))
         .route("/api/tx", post(submit_tx))
         .route("/api/mining/start", post(mining_start))
@@ -423,4 +424,10 @@ async fn set_reward(State(s): State<ApiState>, headers: HeaderMap, Json(body): J
         .ok_or_else(|| api_error(StatusCode::BAD_REQUEST, "address must be 64 hex characters"))?;
     *s.reward_address.lock().unwrap() = bytes;
     Ok(Json(json!({ "rewardAddress": body.address })))
+}
+
+/// Connected peers, read-only (their peer IDs).
+async fn list_peers(State(s): State<ApiState>) -> Json<Value> {
+    let list = s.peers.lock().unwrap().clone();
+    Json(json!(list))
 }
