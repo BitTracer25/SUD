@@ -591,6 +591,14 @@
 
         <!-- NODE -->
         <main class="content view" id="view-node">
+            <section class="card" aria-labelledby="settings-title">
+                <h2 id="settings-title">Node connection</h2>
+                <p class="sub">Connect to your own node or one on your network. Leave the token empty to use the token of the node on this PC.</p>
+                <label>Node address<input type="url" class="input" id="node-url" placeholder="http://192.168.0.20:8080" autocomplete="off" spellcheck="false"></label>
+                <label>Node API token (optional)<input type="password" class="input" id="node-token" placeholder="Not set" autocomplete="off"></label>
+                <div class="row end"><button class="btn primary" id="btn-save-settings">Save connection</button></div>
+                <p class="err" id="settings-err" role="alert"></p>
+            </section>
             <section class="card">
                 <div class="card-head"><h2>Local node</h2><button class="btn primary" id="btn-start-node">Start node</button></div>
                 <p class="sub">The wallet talks to the node at <span class="mono" id="node-api-url"></span>. Start the node if it is not running; it asks for its password in its own window.</p>
@@ -1052,7 +1060,29 @@
             toast(String(e), 'err');
         }
     });
-    $('node-api-url').textContent = 'http://127.0.0.1:8080';
+    async function loadSettings() {
+        try {
+            const cfg = await invoke('get_settings');
+            $('node-url').value = cfg.apiUrl;
+            $('node-api-url').textContent = cfg.apiUrl;
+            $('node-token').placeholder = cfg.tokenSaved ? 'Saved on this PC (leave empty to keep it)' : 'Not set (the local node token is used)';
+        } catch (e) {
+            toast(String(e), 'err');
+        }
+    }
+    $('btn-save-settings').addEventListener('click', async () => {
+        const err = $('settings-err');
+        err.textContent = '';
+        try {
+            await invoke('save_settings', { apiUrl: $('node-url').value, apiToken: $('node-token').value });
+            $('node-token').value = '';
+            toast('Connection saved.', 'ok');
+            await loadSettings();
+        } catch (e) {
+            err.textContent = String(e);
+        }
+    });
+    loadSettings();
 
     /* ---------- WALLET ACTIVITY ---------- */
     let lastTxKey = '';

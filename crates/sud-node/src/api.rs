@@ -35,6 +35,7 @@ pub struct ApiState {
     pub reward_address: Arc<Mutex<[u8; 32]>>,
     pub token: Arc<String>,
     pub peer_count: Arc<AtomicUsize>,
+    pub peers: Arc<std::sync::Mutex<Vec<String>>>,
 }
 
 type ApiError = (StatusCode, Json<Value>);
@@ -74,7 +75,9 @@ pub fn router(state: ApiState) -> Router {
         .route("/api/mempool", get(mempool))
         .route("/api/address/{addr}", get(address))
         .route("/api/utxos/{addr}", get(utxos))
-        .route("/api/peers", post(add_peer))
+        .route("/api/records", get(recent_records))
+        .route("/api/records/{hash}", get(records_for_hash))
+        .route("/api/peers", get(list_peers).post(add_peer))
         .route("/api/mining/reward", post(set_reward))
         .route("/api/tx", post(submit_tx))
         .route("/api/mining/start", post(mining_start))
@@ -423,4 +426,53 @@ async fn set_reward(State(s): State<ApiState>, headers: HeaderMap, Json(body): J
         .ok_or_else(|| api_error(StatusCode::BAD_REQUEST, "address must be 64 hex characters"))?;
     *s.reward_address.lock().unwrap() = bytes;
     Ok(Json(json!({ "rewardAddress": body.address })))
+}
+
+/// Connected peers, read-only (their peer IDs).
+async fn list_peers(State(s): State<ApiState>) -> Json<Value> {
+    let list = s.peers.lock().unwrap().clone();
+    Json(json!(list))
+}
+
+// ---------- records (file fingerprints stored on the chain) ----------
+
+/// All record transactions, newest first, optionally only those for one file hash.
+fn collect_records(c: &Blockchain, wanted: Option<[u8; 32]>, limit: usize) -> Vec<Value> {
+    let tip = c.chain.len();
+    let mut out = Vec::new();
+    for index in (0..tip).rev() {
+        let block = &c.chain[index];
+        for t in block.transactions.iter() {
+            let Some((hash, label)) = pqc_wallet::record::parse_record(&t.payload) else { continue };
+            if wanted.is_some_and(|w| w != hash) {
+                continue;
+            }
+            out.push(json!({
+                "fileHash": hex::encode(hash),
+                "label": label,
+                "txHash": hex::encode(t.calculate_hash()),
+                "block": index,
+                "timestamp": millis(block.header.timestamp),
+                "confirmations": tip - index,
+            }));
+            if out.len() >= limit {
+                return out;
+            }
+        }
+    }
+    out
+}
+
+async fn recent_records(State(s): State<ApiState>, Query(q): Query<LimitQuery>) -> Json<Value> {
+    let c = s.chain.lock().unwrap();
+    Json(Value::Array(collect_records(&c, None, q.limit.unwrap_or(50).min(200))))
+}
+
+async fn records_for_hash(State(s): State<ApiState>, Path(hash): Path<String>) -> ApiResult {
+    let bytes: [u8; 32] = hex::decode(&hash)
+        .ok()
+        .and_then(|b| <[u8; 32]>::try_from(b).ok())
+        .ok_or_else(|| api_error(StatusCode::BAD_REQUEST, "file hash must be 64 hex characters (SHA-256)"))?;
+    let c = s.chain.lock().unwrap();
+    Ok(Json(Value::Array(collect_records(&c, Some(bytes), 100))))
 }
