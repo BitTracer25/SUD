@@ -246,7 +246,7 @@ async fn send_transaction(to: String, amount: u64, fee: u64, state: State<'_, Ap
     }
 
     // Sign every input locally. The secret key never leaves this app.
-    let mut tx = Transaction { inputs, outputs };
+    let mut tx = Transaction { inputs, outputs, payload: Vec::new() };
     for i in 0..tx.inputs.len() {
         tx.sign_input(i, &keys.secret_key, &keys.public_key);
     }
