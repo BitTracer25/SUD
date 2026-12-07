@@ -107,6 +107,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let api_tx_sender = rpc_tx_sender.clone();
     let (api_dial_tx, mut api_dial_rx) = tokio::sync::mpsc::unbounded_channel::<String>();
     let peer_count = Arc::new(AtomicUsize::new(0));
+    let peer_list = Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
 
     tokio::spawn(async move {
         if let Ok(listener) = TcpListener::bind(&rpc_bind_addr).await {
@@ -169,6 +170,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let stdin = tokio::io::stdin();
     let mut reader = BufReader::new(stdin).lines();
+    let mut stdin_open = true;
 
     println!("\n--------------------------------------------------------");
     println!("COMMANDS: [1] balances | [2] send | [3] mempool | [4] mine once | [m] toggle auto-miner | [5] chain | [6] inspect block | [7] dial | [8] exit");
@@ -190,6 +192,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         reward_address: Arc::clone(&reward_address),
         token: Arc::new(api_token.clone()),
         peer_count: Arc::clone(&peer_count),
+        peers: Arc::clone(&peer_list),
     };
     tokio::spawn(async move {
         if let Err(e) = api::serve(api_state, api_port).await {
@@ -212,12 +215,18 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     loop {
         // Keep the peer count current for the API's status endpoint.
         peer_count.store(p2p.swarm.connected_peers().count(), Ordering::Relaxed);
+        *peer_list.lock().unwrap() = p2p.swarm.connected_peers().map(|p| p.to_string()).collect();
 
         tokio::select! {
-            line_result = reader.next_line() => {
+            line_result = reader.next_line(), if stdin_open => {
                 let text = match line_result {
                     Ok(Some(l)) => l,
-                    _ => break,
+                    _ => {
+                        // No console input (background start). Keep the node running.
+                        stdin_open = false;
+                        println!("[NODE] Command input closed. The node keeps running in the background.");
+                        continue;
+                    }
                 };
 
                 match text.trim() {
@@ -324,6 +333,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                                             public_key: vec![],
                                         }],
                                         outputs,
+                                            payload: Vec::new(),
                                     };
 
                                     tx.sign_input(0, &my_wallet.keypair.secret_key, &my_wallet.keypair.public_key);
@@ -701,6 +711,4 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
         }
     }
-
-    Ok(())
 }

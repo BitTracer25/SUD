@@ -172,9 +172,17 @@ fn read_legacy_keypair(path: &str) -> Result<KeyPair, String> {
 }
 
 /// Gets the password from the environment, or prompts once in the terminal.
+/// Environment variable naming a file that holds the node password (used by autostart).
+pub const PASSWORD_FILE_ENV_VAR: &str = "SUD_WALLET_PASSWORD_FILE";
+
 fn read_password() -> Result<String, String> {
     if let Ok(pw) = std::env::var(PASSWORD_ENV_VAR) {
         return Ok(pw);
+    }
+    if let Ok(path) = std::env::var(PASSWORD_FILE_ENV_VAR) {
+        let text = std::fs::read_to_string(&path)
+            .map_err(|e| format!("Cannot read password file {}: {}", path, e))?;
+        return Ok(text.trim_end_matches(['\r', '\n']).to_string());
     }
     rpassword::prompt_password("Wallet password: ").map_err(|e| e.to_string())
 }
@@ -183,6 +191,11 @@ fn read_password() -> Result<String, String> {
 fn read_new_password() -> Result<String, String> {
     if let Ok(pw) = std::env::var(PASSWORD_ENV_VAR) {
         return Ok(pw);
+    }
+    if let Ok(path) = std::env::var(PASSWORD_FILE_ENV_VAR) {
+        let text = std::fs::read_to_string(&path)
+            .map_err(|e| format!("Cannot read password file {}: {}", path, e))?;
+        return Ok(text.trim_end_matches(['\r', '\n']).to_string());
     }
     let first = rpassword::prompt_password("Choose a wallet password: ").map_err(|e| e.to_string())?;
     let second = rpassword::prompt_password("Confirm wallet password: ").map_err(|e| e.to_string())?;

@@ -76,6 +76,7 @@ impl Block {
                     recipient_address: miner,
                     amount: BLOCK_REWARD + total_fees,
                 }],
+                payload: Vec::new(),
             };
             transactions.insert(0, coinbase_tx);
         }

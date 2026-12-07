@@ -25,6 +25,8 @@ pub struct TxOutput {
 pub struct Transaction {
     pub inputs: Vec<TxInput>,
     pub outputs: Vec<TxOutput>,
+    /// Optional data stored with the transaction (for example a record). Signed with it.
+    pub payload: Vec<u8>,
 }
 
 impl Transaction {
@@ -41,6 +43,8 @@ impl Transaction {
             data.extend_from_slice(&output.recipient_address);
             data.extend_from_slice(&output.amount.to_le_bytes());
         }
+        data.extend_from_slice(&(self.payload.len() as u32).to_le_bytes());
+        data.extend_from_slice(&self.payload);
         data
     }
 
