@@ -7,7 +7,7 @@ SUD Chain is a proof-of-work blockchain with post-quantum signatures. It has:
 - a **command-line wallet** for the terminal,
 - a **web explorer** served by the node, with a Verify page for checking files.
 
-> **Status: test network.** The chain has not been audited, the transaction format still changes between versions, and there is no license file yet. Don't put real value on it.
+> **Status: test network.** The chain has not been audited, and the transaction format still changes between versions. Don't put real value on it.
 
 ---
 
@@ -30,6 +30,8 @@ SUD Chain is a proof-of-work blockchain with post-quantum signatures. It has:
 
 ```
 Cargo.toml              Workspace (no code of its own)
+Cargo.lock              Pinned dependency versions, for reproducible builds
+LICENSE                 Apache License 2.0
 crates/
   sud-core/             Chain rules, Falcon-512, ledger, mempool, miner, P2P, storage, records
   sud-node/             The node: P2P, mining, HTTP API, serves the explorer     (binary: pqc_wallet)
@@ -69,10 +71,12 @@ On first start the node creates an encrypted wallet and asks you to choose a pas
 
 Wait for:
 ```
-[API] Listening on http://0.0.0.0:8080 (control endpoints need the token)
+[API] Listening on http://127.0.0.1:8080 (control endpoints need the token)
 ```
 
 ### 2. Open the explorer
+
+Open `http://localhost:8080/` in a browser.
 
 For a phone on the same Wi-Fi, start the node with `--api-bind 0.0.0.0` at the end of the command, then open `http://<your-PC-address>:8080/` (for example `http://192.168.0.102:8080/`). Allow the node through the Windows firewall on **private** networks only.
 
@@ -97,7 +101,7 @@ To use a different node, open the **Node** tab, enter its address and, for a nod
 ## Desktop wallet
 
 - **Wallet:** unlock with your password. Your keys are stored encrypted in `%USERPROFILE%\.sud_chain\wallet.json`.
-- **Send:** choose a recipient and amount. The transaction is signed on your PC, and only the signed transaction is sent to the node.
+- **Send:** choose a recipient and amount. The transaction is signed on your PC, and only the signed transaction is sent to the node. The fee must be at least 0.002 SUD per byte, which is about 4 SUD for a typical transfer.
 - **Mining:** **Start mining** on the Mining tab. Rewards go to the desktop wallet. The Blocks view shows the chain, with the block being mined at the end.
 - **Timestamp a file:** choose a file and a short label. The app computes the file's SHA-256 locally and records it on the chain for 5 SUD in fees.
 - **Start node:** starts the bundled node in its own window, if the node program is next to the app.
@@ -181,10 +185,16 @@ Start the node hidden at Windows sign-in:
 ```powershell
 .\scripts\prepare-node.ps1
 .\scripts\node-autostart.ps1 -Install       # asks for the node password once
-.\scripts\node-autostart.ps1 -Uninstall     # removes the task and the password file
+.\scripts\node-autostart.ps1 -Uninstall     # removes the task and the saved password
 ```
 
-The password is stored in `%USERPROFILE%\.sud_chain\node\node.pass`, readable only by your Windows account. Autostart does not restart the node if it crashes later.
+The password is stored encrypted with Windows DPAPI in `%USERPROFILE%\.sud_chain\node\node.pass`. DPAPI ties it to your Windows account on this PC, so the file is useless if copied elsewhere. At sign-in, the launcher decrypts it in memory and passes it to the node. Autostart does not restart the node if it crashes later.
+
+To check that the password is encrypted, the file should start with `01000000d08c9ddf`:
+
+```powershell
+(Get-Content "$env:USERPROFILE\.sud_chain\node\node.pass" -TotalCount 1).Substring(0, 16)
+```
 
 ---
 
@@ -198,13 +208,14 @@ This builds the node, bundles it with the desktop app, and creates an NSIS insta
 
 ---
 
-## Tests
+## Tests and reproducible builds
 
 ```powershell
 cargo test -p pqc_wallet --lib
+cargo build -p sud-node -p sud-cli --locked
 ```
 
-The core library has 18 tests covering signatures, keystores, maturity, and records.
+The core library has 20 tests covering signatures, keystores, maturity, records, and the fee and network parameters. `--locked` makes the build fail if `Cargo.lock` is out of date, so every machine builds with the same dependency versions.
 
 ---
 
@@ -213,7 +224,8 @@ The core library has 18 tests covering signatures, keystores, maturity, and reco
 - **The API listens on `127.0.0.1` by default.** Only use `--api-bind 0.0.0.0` on networks you trust. Read-only data is then visible to anyone who can reach the port. Control endpoints always need the token.
 - **Only expose the API on networks you trust.** Don't forward it to the internet until it has HTTPS and rate limiting.
 - **Records are public.** Anyone can read a record's label. Don't put private information in labels.
-- **Saved tokens are stored in plain text** in `config.json`, and the autostart password is stored in `node.pass`, protected only by file permissions.
+- **Saved tokens are stored in plain text** in `config.json`.
+- **The autostart password is protected by DPAPI.** Anything running as your Windows account can still decrypt it, so keep malware off your PC.
 - **No independent security audit yet.** Falcon-512 is used through the `pqcrypto-falcon` crate, which wraps a reference implementation.
 
 Report security issues privately to the maintainer rather than in a public issue.
