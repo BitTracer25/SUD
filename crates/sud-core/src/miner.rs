@@ -85,10 +85,15 @@ pub fn spawn_miner_worker(
 
                 let mut valid_txs = Vec::new();
                 let mut total_fees: u64 = 0;
+                let mut block_bytes: usize = 1024; // room for the header and the coinbase
 
                 for entry in &mp.entries {
+                    if block_bytes + entry.size_bytes > crate::params::MAX_BLOCK_BYTES {
+                        break;
+                    }
                     if let Ok(fee) = c.ledger.verify_transaction_fee(&entry.tx, current_height) {
                         total_fees += fee;
+                        block_bytes += entry.size_bytes;
                         valid_txs.push(entry.tx.clone());
                     }
                 }

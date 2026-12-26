@@ -37,6 +37,8 @@ impl Transaction {
 
     pub fn get_signing_data(&self, input_index: usize) -> Vec<u8> {
         let mut data = Vec::new();
+        data.extend_from_slice(crate::params::NETWORK_ID);
+        data.push(crate::params::TX_VERSION);
         data.extend_from_slice(&self.inputs[input_index].prev_tx_hash);
         data.extend_from_slice(&self.inputs[input_index].output_index.to_le_bytes());
         for output in &self.outputs {

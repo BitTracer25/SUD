@@ -93,6 +93,7 @@ impl P2PNode {
                 let message_authenticity = MessageAuthenticity::Signed(key.clone());
                 let gossipsub_config = gossipsub::ConfigBuilder::default()
                     .heartbeat_interval(Duration::from_secs(1))
+                    .max_transmit_size(crate::params::MAX_MESSAGE_BYTES)
                     .validation_mode(ValidationMode::Permissive)
                     .build()
                     .map_err(|msg| std::io::Error::new(std::io::ErrorKind::Other, msg))?;
@@ -103,7 +104,11 @@ impl P2PNode {
 
                 let mdns = mdns::tokio::Behaviour::new(mdns::Config::default(), key.public().to_peer_id())?;
 
-                let req_resp = cbor::Behaviour::new(
+                let codec = cbor::codec::Codec::default()
+                    .set_request_size_maximum(crate::params::MAX_MESSAGE_BYTES as u64)
+                    .set_response_size_maximum(crate::params::MAX_MESSAGE_BYTES as u64);
+                let req_resp = cbor::Behaviour::with_codec(
+                    codec,
                     [(
                         StreamProtocol::new("/quantum-sync/1.0.0"),
                         ProtocolSupport::Full,

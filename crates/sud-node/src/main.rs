@@ -30,6 +30,7 @@ struct WalletAccount {
 }
 
 fn apply_block_to_state(chain: &mut blockchain::Blockchain, block: block::Block) -> Result<(), String> {
+    block::check_block_size(&block)?;
     let block_height = chain.chain.len() as u64;
 
     // 1. Process regular transactions (skipping index 0 which is coinbase)
@@ -72,6 +73,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
 
     let api_port: u16 = args.get(3).and_then(|p| p.parse().ok()).unwrap_or(8080);
+    // Localhost by default. Pass "--api-bind 0.0.0.0" (after the three positional arguments) for LAN access.
+    let api_bind: String = args
+        .iter()
+        .position(|a| a == "--api-bind")
+        .and_then(|i| args.get(i + 1).cloned())
+        .unwrap_or_else(|| "127.0.0.1".to_string());
     let api_token = api::load_or_create_token(db_path)?;
     println!("[API] Control token saved to {}/api_token", db_path);
 
@@ -195,7 +202,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         peers: Arc::clone(&peer_list),
     };
     tokio::spawn(async move {
-        if let Err(e) = api::serve(api_state, api_port).await {
+        if let Err(e) = api::serve(api_state, api_bind, api_port).await {
             println!("[API] Server stopped: {}", e);
         }
     });

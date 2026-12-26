@@ -21,6 +21,8 @@ SUD Chain is a proof-of-work blockchain with post-quantum signatures. It has:
 - **libp2p networking**: Gossipsub for transactions and blocks, block sync, Kademlia, and mDNS discovery on the local network.
 - **Records**: store a file's SHA-256 fingerprint and a short label on the chain. The file never leaves your computer.
 - **Encrypted wallets**: Argon2id key derivation and AES-256-GCM encryption.
+- **Fee and size limits**: a minimum fee of 0.002 SUD per byte, blocks up to 1 MB, and peer messages up to 2 MB.
+- **Replay protection**: signed data includes the network ID, so transactions for one network are invalid on another.
 
 ---
 
@@ -61,7 +63,7 @@ From the project folder:
 cargo run -p sud-node --bin pqc_wallet -- "$env:USERPROFILE\.sud_chain\node" 9000 8080
 ```
 
-Arguments: the data folder, the command-line port (9000, local only), and the API port (8080).
+Arguments: the data folder, the command-line port (9000, local only), and the API port (8080). The API listens on `127.0.0.1` by default. To reach it from other devices on your network, add `--api-bind 0.0.0.0` at the end of the command.
 
 On first start the node creates an encrypted wallet and asks you to choose a password of at least 8 characters. On later starts it asks for that password. In `cmd.exe`, use `"%USERPROFILE%\.sud_chain\node"` instead.
 
@@ -72,7 +74,7 @@ Wait for:
 
 ### 2. Open the explorer
 
-Open `http://localhost:8080/` in a browser. On a phone on the same Wi-Fi, use your PC's address, for example `http://192.168.0.102:8080/`. Allow the node through the Windows firewall on **private** networks only.
+For a phone on the same Wi-Fi, start the node with `--api-bind 0.0.0.0` at the end of the command, then open `http://<your-PC-address>:8080/` (for example `http://192.168.0.102:8080/`). Allow the node through the Windows firewall on **private** networks only.
 
 The explorer has these tabs: **Overview**, **Blocks**, **Transactions**, **Node** (live status, peers, and a connect box), **Verify** (check a file), and **Mempool**.
 
@@ -208,7 +210,7 @@ The core library has 18 tests covering signatures, keystores, maturity, and reco
 
 ## Security notes
 
-- **The API listens on all interfaces** (`0.0.0.0`). Read-only data is visible to anyone who can reach the port. Control endpoints need the token.
+- **The API listens on `127.0.0.1` by default.** Only use `--api-bind 0.0.0.0` on networks you trust. Read-only data is then visible to anyone who can reach the port. Control endpoints always need the token.
 - **Only expose the API on networks you trust.** Don't forward it to the internet until it has HTTPS and rate limiting.
 - **Records are public.** Anyone can read a record's label. Don't put private information in labels.
 - **Saved tokens are stored in plain text** in `config.json`, and the autostart password is stored in `node.pass`, protected only by file permissions.
@@ -220,4 +222,4 @@ Report security issues privately to the maintainer rather than in a public issue
 
 ## License
 
-No license file yet. All rights are reserved until one is added.
+Apache License 2.0. See the `LICENSE` file.

@@ -204,6 +204,9 @@ impl Blockchain {
 
     /// Reorganizes local state to adopt a heavier valid chain
     pub fn try_reorganize(&mut self, candidate_chain: Vec<Block>) -> Result<Vec<Transaction>, String> {
+        for block in &candidate_chain {
+            crate::block::check_block_size(block)?;
+        }
         let current_work = self.get_cumulative_work();
         let candidate_work = Self::calculate_chain_work(&candidate_chain);
 

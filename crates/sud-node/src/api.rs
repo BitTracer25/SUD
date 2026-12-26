@@ -85,9 +85,9 @@ pub fn router(state: ApiState) -> Router {
         .with_state(state)
 }
 
-/// Serves the API and the explorer on all network interfaces.
-pub async fn serve(state: ApiState, port: u16) -> std::io::Result<()> {
-    let addr = format!("0.0.0.0:{}", port);
+/// Serves the API and the explorer on `bind` (127.0.0.1 unless the node was started with --api-bind).
+pub async fn serve(state: ApiState, bind: String, port: u16) -> std::io::Result<()> {
+    let addr = format!("{}:{}", bind, port);
     let listener = tokio::net::TcpListener::bind(&addr).await?;
     println!("[API] Listening on http://{} (control endpoints need the token)", addr);
     axum::serve(listener, router(state)).await
