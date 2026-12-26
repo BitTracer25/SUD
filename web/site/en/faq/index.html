@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>FAQ — SUD Chain</title>
+<meta name="description" content="Protocol questions, answered plainly. Interactive 3D Newton's Cradle of Consensus covering Falcon-512, 10-block maturity, 5 SUD file proofs, and wallet.json encryption.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Crect width='120' height='120' rx='24' fill='%23FF8A3D'/%3E%3Cpath d='M43 26 60 43 43 60 26 43Z' fill='%23070A12'/%3E%3Cpath d='M77 26 94 43 77 60 60 43Z' fill='%23070A12'/%3E%3Cpath d='M43 60 60 77 43 94 26 77Z' fill='%23070A12'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../styles.css">
+<style>
+  .giant-head { max-width: min(92vw, 1100px); margin-inline: auto; padding: 88px 24px 36px; text-align: center; display: grid; gap: 18px; justify-items: center; pointer-events: none; }
+  .giant-head h1 { font-size: clamp(34px, 5.2vw, 72px); font-weight: 800; letter-spacing: -0.04em; line-height: 1.0; color: #f4f1ea; text-shadow: 0 2px 30px rgba(7, 10, 18, 0.98); }
+  .faq-filters { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; pointer-events: auto; }
+  .f-btn { border: none; border-bottom: 1px solid transparent; background: transparent; color: var(--muted); font: 500 11.5px var(--mono); letter-spacing: 0.14em; text-transform: uppercase; padding: 6px 4px; cursor: pointer; text-shadow: 0 2px 20px rgba(7, 10, 18, 0.98); }
+  .f-btn:hover, .f-btn.active { color: var(--ember); border-bottom-color: var(--ember); }
+  .faq-list { max-width: min(92vw, 880px); margin: 0 auto; padding: 0 24px 120px; display: grid; pointer-events: none; }
+  .faq-row { border-bottom: 1px solid rgba(122, 162, 255, 0.22); pointer-events: auto; }
+  .faq-q { width: 100%; border: none; background: transparent; color: var(--ink-hi); font: 700 19px/1.3 var(--display); padding: 22px 0; text-align: left; display: flex; justify-content: space-between; align-items: center; gap: 16px; cursor: pointer; text-shadow: 0 2px 28px rgba(7, 10, 18, 0.98); }
+  .faq-q span.plus { color: var(--ember); font: 400 20px var(--mono); flex: none; }
+  .faq-a { display: none; padding: 0 0 22px; color: var(--ink-soft); font-size: 15.5px; max-width: 64ch; text-shadow: 0 2px 28px rgba(7, 10, 18, 0.98); }
+  .faq-row.open .faq-a { display: block; }
+  .inspect-hud { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); z-index: 35; font: 500 11px var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); background: transparent; border: none; cursor: pointer; text-shadow: 0 2px 18px rgba(7, 10, 18, 0.98); }
+  .inspect-hud:hover { color: var(--ember); }
+</style>
+</head>
+<body>
+
+<canvas class="gh-canvas" id="cradle-3d" aria-label="Interactive 3D Newton's Cradle — drag to inspect" style="opacity:0.9; pointer-events:auto; cursor:grab; touch-action:pan-y;"></canvas>
+<button type="button" class="inspect-hud" id="inspect-hud">DRAG TO INSPECT 3D</button>
+
+<div class="notice-bar">
+  <strong>Testnet:</strong> SUD-CHAIN-TESTNET-1 · Unaudited experimental build — do not store real value
+</div>
+
+<header>
+  <div class="nav">
+    <a class="brand" href="../../index.html">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" aria-hidden="true">
+        <rect width="120" height="120" rx="24" fill="#FF8A3D"/>
+        <path d="M43 26 60 43 43 60 26 43Z" fill="#070A12"/>
+        <path d="M77 26 94 43 77 60 60 43Z" fill="#070A12"/>
+        <path d="M43 60 60 77 43 94 26 77Z" fill="#070A12"/>
+      </svg>
+      <span>SUD Chain</span>
+    </a>
+    <nav class="nav-links" aria-label="Main navigation">
+      <a href="../../index.html#slice">Introduction</a>
+      <a href="../getting-started/index.html">Get started</a>
+      <a href="../wallets/index.html">Wallets</a>
+      <a href="../security/index.html">Security</a>
+      <a href="../developers/index.html">Developers</a>
+      <a href="./index.html" class="active">FAQ</a>
+      <a href="../github/index.html">GitHub</a>
+    </nav>
+    <div class="nav-actions">
+      <a class="btn primary sm" href="../downloads/index.html">Downloads</a>
+      <button type="button" class="nav-toggle" aria-label="Toggle menu" aria-expanded="false">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main class="void-ui" style="pointer-events:none;">
+  <div class="giant-head">
+    <div class="eyebrow" style="margin-bottom:0;">FAQ // SUD-CHAIN-TESTNET-1</div>
+    <h1>Protocol questions, <span class="hollow">answered</span> plainly.</h1>
+    <div class="faq-filters" role="tablist" aria-label="FAQ categories">
+      <button type="button" class="f-btn active" data-cat="all">ALL</button>
+      <button type="button" class="f-btn" data-cat="pq">POST-QUANTUM</button>
+      <button type="button" class="f-btn" data-cat="wallets">WALLETS</button>
+      <button type="button" class="f-btn" data-cat="mining">MINING &amp; NODES</button>
+      <button type="button" class="f-btn" data-cat="proofs">FILE PROOFS</button>
+    </div>
+  </div>
+
+  <div class="faq-list" id="faq-list">
+    <div class="faq-row open" data-cat="pq">
+      <button type="button" class="faq-q"><span>Why Falcon-512 instead of classical ECDSA / Ed25519?</span><span class="plus">−</span></button>
+      <div class="faq-a">Classical elliptic-curve signatures could eventually be broken by sufficiently large quantum computers. SUD Chain uses Falcon-512 (NIST FN-DSA family) with 897-byte public keys and ~655-byte signatures from block zero.</div>
+    </div>
+    <div class="faq-row" data-cat="mining">
+      <button type="button" class="faq-q"><span>What is 10-block coinbase maturity?</span><span class="plus">+</span></button>
+      <div class="faq-a">Mining rewards (coinbase outputs) must wait for 10 confirmations before they become spendable, protecting the UTXO ledger during short chain reorganizations.</div>
+    </div>
+    <div class="faq-row" data-cat="proofs">
+      <button type="button" class="faq-q"><span>How does 5 SUD local SHA-256 file timestamping work?</span><span class="plus">+</span></button>
+      <div class="faq-a">Your browser or desktop wallet computes the file's SHA-256 fingerprint locally — the file never leaves your PC. Only the hash and a short public label are recorded on-chain for a flat 5 SUD fee.</div>
+    </div>
+    <div class="faq-row" data-cat="wallets">
+      <button type="button" class="faq-q"><span>How is wallet.json encrypted and backed up?</span><span class="plus">+</span></button>
+      <div class="faq-a">Private keys are encrypted on disk with Argon2id key derivation and AES-256-GCM authenticated encryption. Back up <code>wallet.json</code>, <code>wallet.key</code>, and your passwords — there is no central reset.</div>
+    </div>
+    <div class="faq-row" data-cat="mining">
+      <button type="button" class="faq-q"><span>What runs on 127.0.0.1:8080?</span><span class="plus">+</span></button>
+      <div class="faq-a">The full node's local HTTP API and built-in web explorer. Read-only endpoints are open; control endpoints (<code>POST /api/tx</code>, mining, peers) always require the Bearer <code>api_token</code>.</div>
+    </div>
+    <div class="faq-row" data-cat="pq">
+      <button type="button" class="faq-q"><span>Is SUD Chain audited for real financial value?</span><span class="plus">+</span></button>
+      <div class="faq-a">No. <code>SUD-CHAIN-TESTNET-1</code> is an experimental, unaudited test network whose transaction format may still change. Do not put real value on it.</div>
+    </div>
+  </div>
+</main>
+
+<script>
+  const navToggle = document.querySelector('.nav-toggle');
+  const navLinks = document.querySelector('.nav-links');
+  if (navToggle && navLinks) {
+    navToggle.addEventListener('click', () => {
+      const open = navLinks.classList.toggle('open');
+      navToggle.setAttribute('aria-expanded', String(open));
+    });
+  }
+
+  document.querySelectorAll('.faq-q').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const row = btn.closest('.faq-row');
+      const open = row.classList.toggle('open');
+      btn.querySelector('.plus').textContent = open ? '−' : '+';
+      window.dispatchEvent(new CustomEvent('sud-cradle-strike'));
+    });
+  });
+
+  document.querySelectorAll('.f-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.f-btn').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      const cat = btn.dataset.cat;
+      document.querySelectorAll('.faq-row').forEach((row) => {
+        row.style.display = (cat === 'all' || row.dataset.cat === cat) ? '' : 'none';
+      });
+    });
+  });
+</script>
+
+<script type="module">
+  import * as THREE from 'https://esm.sh/three@0.170.0';
+  import gsap from 'https://esm.sh/gsap@3.12.5';
+  import { ScrollTrigger } from 'https://esm.sh/gsap@3.12.5/ScrollTrigger';
+
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  gsap.registerPlugin(ScrollTrigger);
+
+  const canvas = document.getElementById('cradle-3d');
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+  camera.position.set(0, 0.4, 10.6);
+
+  scene.add(new THREE.AmbientLight(0x7aa2ff, 0.65));
+  const rim = new THREE.PointLight(0xff8a3d, 55, 30);
+  rim.position.set(5, 4, 5);
+  scene.add(rim);
+
+  const scrollGroup = new THREE.Group();
+  const cradleGroup = new THREE.Group();
+  scrollGroup.add(cradleGroup);
+  scene.add(scrollGroup);
+
+  // Top hairline bar
+  const bar = new THREE.Line(
+    new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-4.2, 3.2, 0), new THREE.Vector3(4.2, 3.2, 0)]),
+    new THREE.LineBasicMaterial({ color: 0x7aa2ff, transparent: true, opacity: 0.5 })
+  );
+  cradleGroup.add(bar);
+
+  const pivots = [];
+  const R = 0.52;
+  const L = 3.2;
+  const sphereMat = new THREE.MeshPhysicalMaterial({ color: 0x0c101b, metalness: 0.85, roughness: 0.18, clearcoat: 1.0 });
+  const eqMat = new THREE.MeshBasicMaterial({ color: 0xff8a3d });
+  const stringMat = new THREE.LineBasicMaterial({ color: 0x7aa2ff, transparent: true, opacity: 0.45 });
+
+  for (let i = 0; i < 7; i++) {
+    const x = (i - 3) * (R * 2.04);
+    const pivot = new THREE.Group();
+    pivot.position.set(x, 3.2, 0);
+    const wire = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, -L, 0)]), stringMat);
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(R, 32, 24), sphereMat);
+    ball.position.y = -L;
+    const eq = new THREE.Mesh(new THREE.TorusGeometry(R + 0.01, 0.025, 8, 48), eqMat);
+    eq.rotation.x = Math.PI / 2;
+    ball.add(eq);
+    pivot.add(wire, ball);
+    cradleGroup.add(pivot);
+    pivots.push(pivot);
+  }
+
+  let swingAmp = 0.35;
+  let swingPhase = 0;
+  window.addEventListener('sud-cradle-strike', () => { swingAmp = 0.65; swingPhase = 0; });
+
+  const inspectHud = document.getElementById('inspect-hud');
+  let dragX = 0, dragY = 0, velX = 0, velY = 0;
+  let dragging = false, lx = 0, ly = 0;
+  window.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('header, a, button')) return;
+    dragging = true; lx = e.clientX; ly = e.clientY;
+    document.body.style.cursor = 'grabbing';
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    velY = (e.clientX - lx) * 0.006; velX = (e.clientY - ly) * 0.006;
+    dragY += velY; dragX += velX;
+    lx = e.clientX; ly = e.clientY;
+    if (inspectHud) inspectHud.textContent = '[ RESET ]';
+  });
+  ['pointerup', 'pointercancel'].forEach((ev) => window.addEventListener(ev, () => { dragging = false; document.body.style.cursor = ''; }));
+  function resetAngle() { dragX = 0; dragY = 0; velX = 0; velY = 0; if (inspectHud) inspectHud.textContent = 'DRAG TO INSPECT 3D'; }
+  canvas.addEventListener('dblclick', resetAngle);
+  if (inspectHud) inspectHud.addEventListener('click', resetAngle);
+
+  if (!reduced) {
+    gsap.to(scrollGroup.rotation, { y: 0.45, ease: 'none', scrollTrigger: { trigger: 'main', start: 'top top', end: 'bottom bottom', scrub: 0.7 } });
+  }
+
+  function animate() {
+    if (!reduced) {
+      swingPhase += 0.055;
+      swingAmp *= 0.992;
+      const a = Math.sin(swingPhase) * swingAmp;
+      pivots[0].rotation.z = Math.min(0, a);
+      pivots[6].rotation.z = Math.max(0, a);
+    }
+    if (!dragging) { dragX += velX; dragY += velY; velX *= 0.92; velY *= 0.92; }
+    cradleGroup.rotation.y = dragY;
+    cradleGroup.rotation.x = dragX;
+    renderer.render(scene, camera);
+    requestAnimationFrame(animate);
+  }
+  animate();
+
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+</script>
+</body>
+</html>

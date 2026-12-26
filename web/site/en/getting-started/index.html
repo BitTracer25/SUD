@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Getting Started — SUD Chain</title>
+<meta name="description" content="From zero to a live post-quantum node. Climb the 3D helical ascent: prerequisites, clone & compile, launch sud-node, mine blocks, and timestamp files.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Crect width='120' height='120' rx='24' fill='%23FF8A3D'/%3E%3Cpath d='M43 26 60 43 43 60 26 43Z' fill='%23070A12'/%3E%3Cpath d='M77 26 94 43 77 60 60 43Z' fill='%23070A12'/%3E%3Cpath d='M43 60 60 77 43 94 26 77Z' fill='%23070A12'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../styles.css">
+<style>
+  .giant-band { min-height: 100vh; padding: 96px 0; display: flex; align-items: center; pointer-events: none; }
+  .giant-copy { max-width: min(92vw, 1100px); margin-inline: auto; padding-inline: 24px; text-align: center; display: grid; gap: 18px; justify-items: center; pointer-events: none; }
+  .giant-copy a, .giant-copy button { pointer-events: auto; }
+  .alt-num {
+    font: 800 clamp(56px, 9vw, 112px)/0.9 var(--display);
+    color: transparent;
+    -webkit-text-stroke: 1.5px rgba(235, 231, 220, 0.8);
+    letter-spacing: -0.04em;
+  }
+  .giant-copy h1, .giant-copy h2 {
+    font-size: clamp(32px, 5vw, 68px);
+    font-weight: 800;
+    letter-spacing: -0.04em;
+    line-height: 1.0;
+    color: #f4f1ea;
+    text-shadow: 0 2px 30px rgba(7, 10, 18, 0.98);
+    overflow-wrap: break-word;
+  }
+  .giant-copy p { max-width: 52ch; color: var(--ink-soft); font-size: 16.5px; text-shadow: 0 2px 30px rgba(7, 10, 18, 0.98); }
+  .cli-line {
+    border: none;
+    border-bottom: 1px solid var(--ember);
+    background: transparent;
+    color: var(--ink-hi);
+    font: 400 13.5px/1.6 var(--mono);
+    padding: 8px 4px;
+    cursor: pointer;
+    max-width: 90vw;
+    overflow-wrap: anywhere;
+    text-align: center;
+    text-shadow: 0 2px 28px rgba(7, 10, 18, 0.98);
+  }
+  .cli-line:hover { color: var(--ember); }
+  .inspect-hud {
+    position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); z-index: 35;
+    font: 500 11px var(--mono); letter-spacing: 0.14em; text-transform: uppercase;
+    color: var(--muted); background: transparent; border: none; cursor: pointer;
+    text-shadow: 0 2px 18px rgba(7, 10, 18, 0.98);
+  }
+  .inspect-hud:hover { color: var(--ember); }
+</style>
+</head>
+<body>
+
+<canvas class="gh-canvas" id="helix-3d" aria-label="Interactive 3D Helical Staircase — drag to orbit" style="opacity:0.88; pointer-events:auto; cursor:grab; touch-action:pan-y;"></canvas>
+<button type="button" class="inspect-hud" id="inspect-hud">DRAG TO ORBIT SPIRAL</button>
+
+<div class="notice-bar">
+  <strong>Testnet:</strong> SUD-CHAIN-TESTNET-1 · Unaudited experimental build — do not store real value
+</div>
+
+<header>
+  <div class="nav">
+    <a class="brand" href="../../index.html">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" aria-hidden="true">
+        <rect width="120" height="120" rx="24" fill="#FF8A3D"/>
+        <path d="M43 26 60 43 43 60 26 43Z" fill="#070A12"/>
+        <path d="M77 26 94 43 77 60 60 43Z" fill="#070A12"/>
+        <path d="M43 60 60 77 43 94 26 77Z" fill="#070A12"/>
+      </svg>
+      <span>SUD Chain</span>
+    </a>
+    <nav class="nav-links" aria-label="Main navigation">
+      <a href="../../index.html#slice">Introduction</a>
+      <a href="./index.html" class="active">Get started</a>
+      <a href="../wallets/index.html">Wallets</a>
+      <a href="../security/index.html">Security</a>
+      <a href="../developers/index.html">Developers</a>
+      <a href="../faq/index.html">FAQ</a>
+      <a href="../github/index.html">GitHub</a>
+    </nav>
+    <div class="nav-actions">
+      <a class="btn primary sm" href="../downloads/index.html">Downloads</a>
+      <button type="button" class="nav-toggle" aria-label="Toggle menu" aria-expanded="false">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main class="void-ui" style="pointer-events:none;">
+  <!-- Altitude 01 -->
+  <section class="giant-band" style="border-bottom:none;">
+    <div class="wrap">
+      <div class="giant-copy">
+        <div class="alt-num">01</div>
+        <div class="eyebrow" style="margin-bottom:0;">RUST 1.90+ · CARGO · GIT · SUD-CHAIN-TESTNET-1</div>
+        <h1>From zero to a live <span class="hollow">post-quantum</span> node.</h1>
+        <a class="mono" href="../downloads/index.html" style="color:var(--ember); border-bottom:1px solid var(--ember); padding-bottom:4px;">Prebuilt releases (Downloads) →</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Altitude 02 -->
+  <section class="giant-band" style="border-bottom:none;">
+    <div class="wrap">
+      <div class="giant-copy">
+        <div class="alt-num">02</div>
+        <div class="eyebrow" style="margin-bottom:0;">CLONE &amp; COMPILE FROM SOURCE</div>
+        <h2>Build the <span class="hollow">Rust</span> workspace.</h2>
+        <p>Click the command below to copy and compile with pinned <code>Cargo.lock</code> versions.</p>
+        <button type="button" class="cli-line copy-cli" data-cmd="git clone https://github.com/BitTracer25/SUD.git && cd SUD && cargo build --release --locked">git clone https://github.com/BitTracer25/SUD.git &amp;&amp; cd SUD &amp;&amp; cargo build --release --locked</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Altitude 03 -->
+  <section class="giant-band" style="border-bottom:none;">
+    <div class="wrap">
+      <div class="giant-copy">
+        <div class="alt-num">03</div>
+        <div class="eyebrow" style="margin-bottom:0;">START SUD-NODE &amp; CONNECT WALLET</div>
+        <h2>Launch <span class="hollow">127.0.0.1:8080</span>.</h2>
+        <button type="button" class="cli-line copy-cli" data-cmd='cargo run -p sud-node --bin pqc_wallet -- "$env:USERPROFILE\.sud_chain\node" 9000 8080'>cargo run -p sud-node --bin pqc_wallet -- "$env:USERPROFILE\.sud_chain\node" 9000 8080</button>
+        <button type="button" class="cli-line copy-cli" data-cmd="http://127.0.0.1:8080/">http://127.0.0.1:8080/</button>
+        <a class="mono" href="../wallets/index.html" style="color:var(--ember);">Open Tauri Desktop Wallet (Wallets) →</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Altitude 04 -->
+  <section class="giant-band" style="min-height:68vh; border-bottom:none;">
+    <div class="wrap">
+      <div class="giant-copy">
+        <div class="alt-num">04</div>
+        <div class="eyebrow" style="margin-bottom:0;">MINE · TIMESTAMP · DISCLOSURE</div>
+        <h2>Seal <span class="hollow">testnet</span> proofs.</h2>
+        <p>Mining rewards mature after <strong>10 confirmations</strong>. Anchor local SHA-256 file proofs for <strong>5 SUD</strong>. Unaudited testnet (<code>SUD-CHAIN-TESTNET-1</code>) — do not store real value.</p>
+        <div style="display:flex; gap:20px; flex-wrap:wrap; justify-content:center; font:400 12.5px var(--mono);">
+          <a href="../../index.html">Home</a>
+          <a href="../wallets/index.html">Wallets</a>
+          <a href="../security/index.html">Security</a>
+          <a href="../developers/index.html">Developers</a>
+          <a href="../faq/index.html">FAQ</a>
+          <a href="../github/index.html">GitHub</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+  const navToggle = document.querySelector('.nav-toggle');
+  const navLinks = document.querySelector('.nav-links');
+  if (navToggle && navLinks) {
+    navToggle.addEventListener('click', () => {
+      const open = navLinks.classList.toggle('open');
+      navToggle.setAttribute('aria-expanded', String(open));
+    });
+  }
+
+  document.querySelectorAll('.copy-cli').forEach((btn) => {
+    const orig = btn.textContent;
+    btn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(btn.dataset.cmd);
+        btn.textContent = '[ COPIED ]';
+        setTimeout(() => { btn.textContent = orig; }, 1400);
+      } catch (_) {}
+    });
+  });
+</script>
+
+<script type="module">
+  import * as THREE from 'https://esm.sh/three@0.170.0';
+  import gsap from 'https://esm.sh/gsap@3.12.5';
+  import { ScrollTrigger } from 'https://esm.sh/gsap@3.12.5/ScrollTrigger';
+
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  gsap.registerPlugin(ScrollTrigger);
+
+  const canvas = document.getElementById('helix-3d');
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+
+  const scene = new THREE.Scene();
+  scene.fog = new THREE.FogExp2(0x070a12, 0.026);
+  const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 140);
+  camera.position.set(0, 2, 12);
+
+  scene.add(new THREE.AmbientLight(0x7aa2ff, 0.55));
+  const rim = new THREE.PointLight(0xff8a3d, 55, 40);
+  rim.position.set(6, 20, 8);
+  scene.add(rim);
+
+  const scrollGroup = new THREE.Group();
+  const helixGroup = new THREE.Group();
+  scrollGroup.add(helixGroup);
+  scene.add(scrollGroup);
+
+  // Central glowing ember spine
+  const spine = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.06, 0.06, 52, 12),
+    new THREE.MeshBasicMaterial({ color: 0xff8a3d })
+  );
+  spine.position.y = 24;
+  helixGroup.add(spine);
+
+  // Twin #7aa2ff outer helical guide rails
+  const railPtsA = [], railPtsB = [];
+  for (let i = 0; i <= 120; i++) {
+    const t = i / 120;
+    const y = t * 48;
+    const a = t * Math.PI * 5;
+    railPtsA.push(new THREE.Vector3(Math.cos(a) * 3.8, y, Math.sin(a) * 3.8));
+    railPtsB.push(new THREE.Vector3(Math.cos(a + Math.PI) * 3.8, y, Math.sin(a + Math.PI) * 3.8));
+  }
+  const railMat = new THREE.LineBasicMaterial({ color: 0x7aa2ff, transparent: true, opacity: 0.45 });
+  helixGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(railPtsA), railMat));
+  helixGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(railPtsB), railMat));
+
+  // 18 Smoked-glass spiral steps
+  const stepMat = new THREE.MeshPhysicalMaterial({ color: 0x0f1626, metalness: 0.65, roughness: 0.2, transparent: true, opacity: 0.72 });
+  const edgeMat = new THREE.LineBasicMaterial({ color: 0xff8a3d, transparent: true, opacity: 0.65 });
+  const stepGeo = new THREE.BoxGeometry(2.6, 0.14, 1.0);
+  for (let i = 0; i < 18; i++) {
+    const t = i / 17;
+    const a = t * Math.PI * 4.5;
+    const step = new THREE.Mesh(stepGeo, stepMat);
+    step.add(new THREE.LineSegments(new THREE.EdgesGeometry(stepGeo), edgeMat));
+    step.position.set(Math.cos(a) * 1.9, t * 44, Math.sin(a) * 1.9);
+    step.rotation.y = -a;
+    helixGroup.add(step);
+  }
+
+  const inspectHud = document.getElementById('inspect-hud');
+  let dragX = 0, dragY = 0, velX = 0, velY = 0;
+  let dragging = false, lx = 0, ly = 0;
+
+  window.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('header, a, button')) return;
+    dragging = true; lx = e.clientX; ly = e.clientY;
+    document.body.style.cursor = 'grabbing';
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    velY = (e.clientX - lx) * 0.008;
+    velX = (e.clientY - ly) * 0.004;
+    dragY += velY; dragX = Math.max(-0.5, Math.min(0.5, dragX + velX));
+    lx = e.clientX; ly = e.clientY;
+    if (inspectHud) inspectHud.textContent = '[ RESET ]';
+  });
+  ['pointerup', 'pointercancel'].forEach((ev) => {
+    window.addEventListener(ev, () => { dragging = false; document.body.style.cursor = ''; });
+  });
+  function resetAngle() {
+    dragX = 0; dragY = 0; velX = 0; velY = 0;
+    if (inspectHud) inspectHud.textContent = 'DRAG TO ORBIT SPIRAL';
+  }
+  canvas.addEventListener('dblclick', resetAngle);
+  if (inspectHud) inspectHud.addEventListener('click', resetAngle);
+
+  if (!reduced) {
+    ScrollTrigger.create({
+      trigger: 'main', start: 'top top', end: 'bottom bottom', scrub: 0.7,
+      onUpdate: (self) => {
+        const p = self.progress;
+        camera.position.y = 2 + p * 42;
+        rim.position.y = camera.position.y + 6;
+        scrollGroup.rotation.y = p * Math.PI * 1.6;
+        camera.lookAt(0, camera.position.y, 0);
+      }
+    });
+  }
+
+  function animate() {
+    if (!dragging) {
+      dragY += velY; dragX = Math.max(-0.5, Math.min(0.5, dragX + velX));
+      velX *= 0.92; velY *= 0.92;
+    }
+    helixGroup.rotation.y = dragY;
+    helixGroup.rotation.x = dragX;
+    renderer.render(scene, camera);
+    requestAnimationFrame(animate);
+  }
+  animate();
+
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+</script>
+</body>
+</html>

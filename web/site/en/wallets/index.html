@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Wallets — Sudarshan Coin · SUD Chain</title>
+<meta name="description" content="Your keys. Never on a server. Explore the Sudarshan Coin and SUD Chain self-custody wallet with Falcon-512 signatures, Argon2id + AES-256-GCM encryption, and local SHA-256 timestamping.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Crect width='120' height='120' rx='24' fill='%23FF8A3D'/%3E%3Cpath d='M43 26 60 43 43 60 26 43Z' fill='%23070A12'/%3E%3Cpath d='M77 26 94 43 77 60 60 43Z' fill='%23070A12'/%3E%3Cpath d='M43 60 60 77 43 94 26 77Z' fill='%23070A12'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../styles.css">
+<style>
+  .giant-band { min-height: 100vh; padding: 96px 0; display: flex; align-items: center; pointer-events: none; }
+  .giant-copy { max-width: min(92vw, 1100px); margin-inline: auto; padding-inline: 24px; text-align: center; display: grid; gap: 20px; justify-items: center; pointer-events: none; }
+  .giant-copy a, .giant-copy button, .giant-copy label, .giant-copy input { pointer-events: auto; }
+  .giant-copy h1, .giant-copy h2 {
+    font-size: clamp(32px, 5vw, 68px);
+    font-weight: 800;
+    letter-spacing: -0.04em;
+    line-height: 1.0;
+    color: #f4f1ea;
+    text-shadow: 0 2px 30px rgba(7, 10, 18, 0.98);
+    overflow-wrap: break-word;
+  }
+  .inspect-hud {
+    position: fixed;
+    bottom: 18px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 35;
+    font: 500 11px var(--mono);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted);
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    text-shadow: 0 2px 18px rgba(7, 10, 18, 0.98);
+  }
+  .inspect-hud:hover { color: var(--ember); }
+  .giant-copy p { max-width: 48ch; color: var(--ink-soft); font-size: 17px; text-shadow: 0 2px 30px rgba(7, 10, 18, 0.98); }
+  .ember-link {
+    font: 600 15px var(--display);
+    color: #f4f1ea;
+    padding-bottom: 6px;
+    border-bottom: 2px solid var(--ember);
+    cursor: pointer;
+    background: transparent;
+    border-top: none; border-left: none; border-right: none;
+    text-shadow: 0 2px 30px rgba(7, 10, 18, 0.98);
+  }
+  .ember-link:hover { color: var(--ember); text-decoration: none; }
+</style>
+</head>
+<body>
+
+<canvas class="gh-canvas" id="coin-3d" aria-label="Interactive 3D Sudarshan Coin — drag to rotate" style="opacity:0.95; pointer-events:auto; cursor:grab; touch-action:pan-y;"></canvas>
+<button type="button" class="inspect-hud" id="inspect-hud">DRAG TO INSPECT 3D COIN</button>
+
+<div class="notice-bar">
+  <strong>Testnet:</strong> SUD-CHAIN-TESTNET-1 · Unaudited experimental build — do not store real value
+</div>
+
+<header>
+  <div class="nav">
+    <a class="brand" href="../../index.html">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" aria-hidden="true">
+        <rect width="120" height="120" rx="24" fill="#FF8A3D"/>
+        <path d="M43 26 60 43 43 60 26 43Z" fill="#070A12"/>
+        <path d="M77 26 94 43 77 60 60 43Z" fill="#070A12"/>
+        <path d="M43 60 60 77 43 94 26 77Z" fill="#070A12"/>
+      </svg>
+      <span>SUD Chain</span>
+    </a>
+    <nav class="nav-links" aria-label="Main navigation">
+      <a href="../../index.html#slice">Introduction</a>
+      <a href="../getting-started/index.html">Get started</a>
+      <a href="./index.html" class="active">Wallets</a>
+      <a href="../security/index.html">Security</a>
+      <a href="../developers/index.html">Developers</a>
+      <a href="../faq/index.html">FAQ</a>
+      <a href="../github/index.html">GitHub</a>
+    </nav>
+    <div class="nav-actions">
+      <a class="btn primary sm" href="../downloads/index.html">Downloads</a>
+      <button type="button" class="nav-toggle" aria-label="Toggle menu" aria-expanded="false">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main class="void-ui" style="pointer-events:none;">
+  <!-- 0% -> 25% -->
+  <section class="giant-band" style="border-bottom:none;">
+    <div class="wrap">
+      <div class="giant-copy">
+        <div class="eyebrow" style="margin-bottom:0;">SUDARSHAN COIN // FN-DSA // LOCAL CUSTODY</div>
+        <h1>Your keys. <span class="hollow">Never</span> on a server.</h1>
+        <div style="display:flex; gap:24px; flex-wrap:wrap; justify-content:center; align-items:center;">
+          <a class="ember-link" id="os-cta" href="../downloads/index.html">Download Desktop Wallet →</a>
+          <a class="mono" href="../downloads/index.html" style="color:var(--ink-soft);">All builds (Downloads)</a>
+        </div>
+        <div class="mono" id="os-note" style="color:var(--muted);"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 25% -> 50% -->
+  <section class="giant-band" style="border-bottom:none;">
+    <div class="wrap">
+      <div class="giant-copy">
+        <div class="eyebrow" style="margin-bottom:0;">02 // ARGON2ID + AES-256-GCM</div>
+        <h2>Protected by <span class="hollow">Falcon-512</span> signatures.</h2>
+        <p>Encrypted locally with Argon2id &amp; AES-256-GCM. Your <code>wallet.json</code> keystore stays strictly on your disk.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 50% -> 75% -->
+  <section class="giant-band" style="border-bottom:none;">
+    <div class="wrap">
+      <div class="giant-copy">
+        <div class="eyebrow" style="margin-bottom:0;">03 // LOCAL SHA-256</div>
+        <h2>Anchor proof on-chain for <span class="hollow">5 SUD</span>.</h2>
+        <p>Hash any file locally with SHA-256 using your browser's Web Crypto API. Zero uploads.</p>
+        <label class="ember-link">
+          <input type="file" id="file-input" style="display:none;">
+          Select a file to hash locally →
+        </label>
+        <div class="mono" id="hash-res" style="color:var(--ok); word-break:break-all; max-width:60ch;"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 75% -> 100% -->
+  <section class="giant-band" style="min-height:68vh; border-bottom:none;">
+    <div class="wrap">
+      <div class="giant-copy">
+        <div class="eyebrow" style="margin-bottom:0;">04 // 127.0.0.1:8080 // BACKUP</div>
+        <h2>Sovereign <span class="hollow">connection</span>.</h2>
+        <p>Connects directly to your local node at <code>127.0.0.1:8080</code>. Back up <code>wallet.json</code>, <code>wallet.key</code>, and your passwords. Unaudited testnet (<code>SUD-CHAIN-TESTNET-1</code>) — do not store real value.</p>
+        <div style="display:flex; gap:20px; flex-wrap:wrap; justify-content:center; font:400 12.5px var(--mono);">
+          <a href="../../index.html">Home</a>
+          <a href="../getting-started/index.html">Get started</a>
+          <a href="../security/index.html">Security</a>
+          <a href="../developers/index.html">Developers</a>
+          <a href="../faq/index.html">FAQ</a>
+          <a href="../github/index.html">GitHub</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+  const navToggle = document.querySelector('.nav-toggle');
+  const navLinks = document.querySelector('.nav-links');
+  if (navToggle && navLinks) {
+    navToggle.addEventListener('click', () => {
+      const open = navLinks.classList.toggle('open');
+      navToggle.setAttribute('aria-expanded', String(open));
+    });
+  }
+
+  const ua = navigator.userAgent || '';
+  const osCta = document.getElementById('os-cta');
+  const osNote = document.getElementById('os-note');
+  if (/Win/i.test(ua)) {
+    osCta.textContent = 'Download for Windows (NSIS) →';
+    osNote.textContent = 'Detected: Windows 10/11';
+  } else if (/Mac/i.test(ua)) {
+    osCta.textContent = 'Build for macOS (source) →';
+    osNote.textContent = 'Detected: macOS';
+  } else if (/Linux/i.test(ua)) {
+    osCta.textContent = 'Build for Linux (source) →';
+    osNote.textContent = 'Detected: Linux';
+  }
+
+  document.getElementById('file-input').addEventListener('change', async (e) => {
+    const f = e.target.files[0];
+    if (!f) return;
+    const buf = await f.arrayBuffer();
+    const digest = await crypto.subtle.digest('SHA-256', buf);
+    const hex = Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
+    document.getElementById('hash-res').textContent = `SHA-256: ${hex}`;
+  });
+</script>
+
+<script type="module">
+  import * as THREE from 'https://esm.sh/three@0.170.0';
+  import gsap from 'https://esm.sh/gsap@3.12.5';
+  import { ScrollTrigger } from 'https://esm.sh/gsap@3.12.5/ScrollTrigger';
+
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  gsap.registerPlugin(ScrollTrigger);
+
+  const canvas = document.getElementById('coin-3d');
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 100);
+  camera.position.set(0, 0, 10.2);
+
+  scene.add(new THREE.AmbientLight(0xffeedd, 0.55));
+  const key = new THREE.DirectionalLight(0xffb37a, 2.2);
+  key.position.set(5, 6, 7);
+  scene.add(key);
+  const rimCool = new THREE.PointLight(0x7aa2ff, 38, 28);
+  rimCool.position.set(-5, -4, 4);
+  scene.add(rimCool);
+  const rimWarm = new THREE.PointLight(0xff8a3d, 48, 28);
+  rimWarm.position.set(5, 2, 4);
+  scene.add(rimWarm);
+
+  // Procedural radial brushed copper-ember face textures
+  function makeFaceTexture(isFront) {
+    const c = document.createElement('canvas');
+    c.width = 512; c.height = 512;
+    const g = c.getContext('2d');
+    const grad = g.createRadialGradient(256, 256, 20, 256, 256, 256);
+    grad.addColorStop(0, '#ff9f5e');
+    grad.addColorStop(0.55, '#d97236');
+    grad.addColorStop(1, '#7a3412');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 512, 512);
+
+    // Subtle radial brushed lines
+    g.strokeStyle = 'rgba(255, 220, 185, 0.08)';
+    for (let i = 0; i < 180; i++) {
+      const a = (i / 180) * Math.PI * 2;
+      g.beginPath(); g.moveTo(256, 256);
+      g.lineTo(256 + Math.cos(a) * 256, 256 + Math.sin(a) * 256); g.stroke();
+    }
+
+    // Two stepped concentric recessed rings
+    g.strokeStyle = 'rgba(20, 10, 4, 0.55)';
+    g.lineWidth = 6;
+    g.beginPath(); g.arc(256, 256, 226, 0, Math.PI * 2); g.stroke();
+    g.lineWidth = 4;
+    g.beginPath(); g.arc(256, 256, 198, 0, Math.PI * 2); g.stroke();
+
+    // Engraved arched text
+    g.fillStyle = 'rgba(18, 9, 4, 0.85)';
+    g.font = 'bold 26px "IBM Plex Mono", monospace';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    const label = isFront ? 'SUDARSHAN COIN' : 'FALCON-512 · BLAKE3';
+    const r = 166;
+    const span = isFront ? 1.55 : 1.75;
+    for (let i = 0; i < label.length; i++) {
+      const angle = -Math.PI / 2 - span / 2 + (i / (label.length - 1)) * span;
+      g.save();
+      g.translate(256 + Math.cos(angle) * r, 256 + Math.sin(angle) * r);
+      g.rotate(angle + Math.PI / 2);
+      g.fillText(label[i], 0, 0);
+      g.restore();
+    }
+    if (!isFront) {
+      g.font = 'bold 22px "IBM Plex Mono", monospace';
+      g.fillText('SUD-CHAIN', 256, 260);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.center.set(0.5, 0.5);
+    tex.rotation = Math.PI / 2;
+    return tex;
+  }
+
+  // Procedural reeded/knurled outer rim bump texture
+  function makeRimTexture() {
+    const c = document.createElement('canvas');
+    c.width = 512; c.height = 64;
+    const g = c.getContext('2d');
+    for (let x = 0; x < 512; x += 4) {
+      g.fillStyle = (x % 8 === 0) ? '#2b1307' : '#ff9f5e';
+      g.fillRect(x, 0, 2, 64);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.repeat.set(3, 1);
+    return tex;
+  }
+
+  const scrollGroup = new THREE.Group();
+  const coinMesh = new THREE.Group();
+  scrollGroup.add(coinMesh);
+  scene.add(scrollGroup);
+
+  const rimMat = new THREE.MeshStandardMaterial({
+    color: 0xd97236, metalness: 0.9, roughness: 0.24, bumpMap: makeRimTexture(), bumpScale: 0.08
+  });
+  const frontMat = new THREE.MeshStandardMaterial({
+    map: makeFaceTexture(true), metalness: 0.9, roughness: 0.24
+  });
+  const backMat = new THREE.MeshStandardMaterial({
+    map: makeFaceTexture(false), metalness: 0.9, roughness: 0.24
+  });
+
+  const disc = new THREE.Mesh(
+    new THREE.CylinderGeometry(2.35, 2.35, 0.34, 96),
+    [rimMat, frontMat, backMat]
+  );
+  disc.rotation.set(Math.PI / 2, 0, 0);
+  coinMesh.add(disc);
+
+  // Three separate, spaced-out, raised 3D beveled obsidian diamond gems (TL, TR, BL)
+  const gemMat = new THREE.MeshPhysicalMaterial({
+    color: 0x090b10, metalness: 0.25, roughness: 0.06, clearcoat: 1.0, clearcoatRoughness: 0.04
+  });
+  const dShape = new THREE.Shape();
+  dShape.moveTo(0, 0.36);
+  dShape.lineTo(0.36, 0);
+  dShape.lineTo(0, -0.36);
+  dShape.lineTo(-0.36, 0);
+  dShape.closePath();
+  const gemGeo = new THREE.ExtrudeGeometry(dShape, {
+    depth: 0.09,
+    bevelEnabled: true,
+    bevelThickness: 0.06,
+    bevelSize: 0.06,
+    bevelSegments: 2
+  });
+  [[-0.58, 0.58], [0.58, 0.58], [-0.58, -0.58]].forEach(([gx, gy]) => {
+    const gem = new THREE.Mesh(gemGeo, gemMat);
+    gem.position.set(gx, gy, 0.16);
+    coinMesh.add(gem);
+  });
+  scrollGroup.position.set(0, 0, 0);
+  scrollGroup.rotation.set(0, 0, 0);
+  coinMesh.rotation.set(0, 0, 0);
+
+  const inspectHud = document.getElementById('inspect-hud');
+  let dragX = 0, dragY = 0, velX = 0, velY = 0;
+  let dragging = false, lx = 0, ly = 0;
+
+  window.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('header, a, button, label, input')) return;
+    dragging = true;
+    lx = e.clientX; ly = e.clientY;
+    document.body.style.cursor = 'grabbing';
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    const dx = e.clientX - lx;
+    const dy = e.clientY - ly;
+    velY = dx * 0.008;
+    velX = dy * 0.008;
+    dragY += velY;
+    dragX += velX;
+    lx = e.clientX; ly = e.clientY;
+    if (inspectHud) inspectHud.textContent = '[ RESET ANGLE ]';
+  });
+  ['pointerup', 'pointercancel'].forEach((ev) => {
+    window.addEventListener(ev, () => { dragging = false; document.body.style.cursor = ''; });
+  });
+  function resetAngle() {
+    dragX = 0; dragY = 0; velX = 0; velY = 0;
+    if (inspectHud) inspectHud.textContent = 'DRAG TO INSPECT 3D COIN';
+  }
+  canvas.addEventListener('dblclick', resetAngle);
+  if (inspectHud) inspectHud.addEventListener('click', resetAngle);
+
+  if (!reduced) {
+    const tl = gsap.timeline({
+      scrollTrigger: { trigger: 'main', start: 'top top', end: 'bottom bottom', scrub: 0.7 }
+    });
+    tl.to(scrollGroup.rotation, { y: Math.PI, duration: 0.33 }, 0)
+      .to(scrollGroup.rotation, { y: Math.PI * 2, duration: 0.33 }, 0.33)
+      .to(camera.position, { z: 5.2, duration: 0.25 }, 0.46)
+      .to(camera.position, { z: 10.2, duration: 0.3 }, 0.72);
+  }
+
+  function animate() {
+    if (!dragging) {
+      dragX += velX;
+      dragY += velY;
+      velX *= 0.92;
+      velY *= 0.92;
+    }
+    coinMesh.rotation.y = dragY;
+    coinMesh.rotation.x = dragX;
+    renderer.render(scene, camera);
+    requestAnimationFrame(animate);
+  }
+  animate();
+
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+</script>
+</body>
+</html>

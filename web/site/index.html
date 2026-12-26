@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SUD Chain — Brutalist City of Blocks</title>
+<meta name="description" content="SUD Chain is an open-source, post-quantum proof-of-work blockchain with Falcon-512 signatures, BLAKE3 hashing, and local on-chain file timestamping.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Crect width='120' height='120' rx='24' fill='%23FF8A3D'/%3E%3Cpath d='M43 26 60 43 43 60 26 43Z' fill='%23070A12'/%3E%3Cpath d='M77 26 94 43 77 60 60 43Z' fill='%23070A12'/%3E%3Cpath d='M43 60 60 77 43 94 26 77Z' fill='%23070A12'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<style>
+  .inspect-hud {
+    position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); z-index: 35;
+    font: 500 11px var(--mono); letter-spacing: 0.14em; text-transform: uppercase;
+    color: var(--muted); background: transparent; border: none; cursor: pointer;
+    text-shadow: 0 2px 18px rgba(7, 10, 18, 0.98);
+  }
+  .inspect-hud:hover { color: var(--ember); }
+  .tel-strip { font: 400 11.5px/1.5 var(--mono); letter-spacing: 0.1em; color: var(--lattice); text-shadow: var(--tshadow); margin-top: 14px; }
+  .role-open { position: relative; }
+  .role-open::after { content: "+"; position: absolute; top: -2px; right: 0; font: 400 12px var(--mono); color: var(--ember); }
+  .label-input {
+    width: 100%; max-width: 460px; height: 38px; padding: 0 4px;
+    border: none; border-bottom: 1px solid var(--line-bright);
+    background: transparent; color: var(--ink-hi);
+    font: 400 13px var(--mono); text-align: center; text-shadow: var(--tshadow);
+  }
+  .label-input:focus { outline: none; border-bottom-color: var(--ember); }
+  .payload-pre {
+    margin: 0; max-width: 560px; width: 100%; text-align: left;
+    font: 400 12px/1.55 var(--mono); color: var(--ink-soft);
+    white-space: pre-wrap; overflow-wrap: anywhere;
+    border-left: 1px solid var(--ember); padding-left: 16px; text-shadow: var(--tshadow);
+  }
+</style>
+</head>
+<body>
+
+<canvas id="city-3d" aria-label="Interactive 3D Brutalist City of Blocks — drag to look around" style="position:fixed; inset:0; width:100vw; height:100vh; z-index:0; pointer-events:auto; cursor:grab; touch-action:pan-y; display:block;"></canvas>
+<button type="button" class="inspect-hud" id="inspect-hud">DRAG TO LOOK AROUND</button>
+
+<div class="notice-bar">
+  <strong>Testnet:</strong> SUD-CHAIN-TESTNET-1 · Unaudited experimental build — do not store real value
+</div>
+
+<header>
+  <div class="nav">
+    <a class="brand" href="index.html">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" aria-hidden="true">
+        <rect width="120" height="120" rx="24" fill="#FF8A3D"/>
+        <path d="M43 26 60 43 43 60 26 43Z" fill="#070A12"/>
+        <path d="M77 26 94 43 77 60 60 43Z" fill="#070A12"/>
+        <path d="M43 60 60 77 43 94 26 77Z" fill="#070A12"/>
+      </svg>
+      <span>SUD Chain</span>
+    </a>
+    <nav class="nav-links" aria-label="Main navigation">
+      <a href="#canyon" class="active">Introduction</a>
+      <a href="en/getting-started/index.html">Get started</a>
+      <a href="en/wallets/index.html">Wallets</a>
+      <a href="en/security/index.html">Security</a>
+      <a href="en/developers/index.html">Developers</a>
+      <a href="en/faq/index.html">FAQ</a>
+      <a href="en/github/index.html">GitHub</a>
+    </nav>
+    <div class="nav-actions">
+      <a class="btn primary sm" href="en/downloads/index.html">Downloads</a>
+      <button type="button" class="nav-toggle" aria-label="Toggle menu" aria-expanded="false">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main class="void-ui" style="pointer-events:none;">
+  <!-- Chapter 01: Canyon Entry -->
+  <section class="chapter" id="entry" style="border-bottom:none;">
+    <div class="wrap chapter-inner" style="max-width:min(92vw, 1100px);">
+      <div class="hero-open">
+        <div class="eyebrow">01 // CANYON ENTRY // BLOCK CITY</div>
+        <h1>A <span class="hollow">post-quantum</span> peer-to-peer blockchain</h1>
+        <div class="tel-strip">SUD-CHAIN-TESTNET-1 · FALCON-512 (897 B) · BLAKE3 · 10-BLOCK MATURITY · APACHE-2.0</div>
+        <div class="hero-actions" style="pointer-events:auto;">
+          <a class="btn primary" href="en/getting-started/index.html">Get started →</a>
+          <a class="btn" href="#forge-tower">Local SHA-256 forge</a>
+          <a class="btn" href="en/developers/index.html">Developers →</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Chapter 02: High-Speed Canyon Flight -->
+  <section class="chapter" id="canyon" style="border-bottom:none;">
+    <div class="wrap chapter-inner" style="max-width:min(92vw, 1100px);">
+      <div class="eyebrow">02 // CANYON FLIGHT</div>
+      <h2>Three roles. <span class="hollow">Six</span> primitives.</h2>
+      <div class="roles-open" style="pointer-events:auto;">
+        <a class="role-open" href="en/wallets/index.html">
+          <div class="eyebrow" style="margin-bottom:0;">01 // INDIVIDUALS</div>
+          <h3>Tauri Desktop Wallet</h3>
+          <p>Encrypted Falcon-512 keys stored locally. Send SUD and timestamp files without uploading them.</p>
+          <span class="go">Wallets →</span>
+        </a>
+        <a class="role-open" href="en/developers/index.html">
+          <div class="eyebrow" style="margin-bottom:0;">02 // DEVELOPERS</div>
+          <h3>Rust Cargo Workspace</h3>
+          <p>Inspect consensus rules, Falcon-512 payloads, and the token-protected HTTP API.</p>
+          <span class="go">Developers →</span>
+        </a>
+        <a class="role-open" href="en/getting-started/index.html">
+          <div class="eyebrow" style="margin-bottom:0;">03 // NODE OPERATORS</div>
+          <h3>libp2p &amp; BLAKE3 Mining</h3>
+          <p>Run a full node with peer discovery, proof-of-work mining, and the built-in web explorer.</p>
+          <span class="go">Get started →</span>
+        </a>
+      </div>
+      <div class="prims-open">
+        <div class="prim-open"><h3>Falcon-512</h3><p>897-byte public keys and ~655-byte post-quantum signatures.</p></div>
+        <div class="prim-open"><h3>BLAKE3</h3><p>Fast block, tx, and address hashing with 10-block maturity.</p></div>
+        <div class="prim-open"><h3>On-chain proofs</h3><p>SHA-256 file fingerprint + short public label for 5 SUD.</p></div>
+        <div class="prim-open"><h3>libp2p</h3><p>Gossipsub propagation, Kademlia DHT, and mDNS LAN discovery.</p></div>
+        <div class="prim-open"><h3>Argon2id</h3><p>Paired with AES-256-GCM to protect wallet keystores on disk.</p></div>
+        <div class="prim-open"><h3>Replay protection</h3><p>Signed payloads bind to <code>SUD-CHAIN-TESTNET-1</code> and version <code>1</code>.</p></div>
+      </div>
+      <div style="margin-top:28px; pointer-events:auto;">
+        <a class="mono" href="en/security/index.html" style="color:var(--ember); border-bottom:1px solid var(--ember); padding-bottom:4px;">Security model &amp; audit status →</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Chapter 03: Central Monolith Vault -->
+  <section class="chapter" id="forge-tower" style="border-bottom:none;">
+    <div class="wrap chapter-inner" style="max-width:min(92vw, 1100px);">
+      <div class="reticle-stage">
+        <div class="eyebrow" style="margin-bottom:0;">03 // CENTRAL MONOLITH VAULT</div>
+        <h2>Hash a file <span class="hollow">locally</span></h2>
+        <p style="color:var(--ink-soft);">Web Crypto API (SHA-256). Drop a file to fire the ember tower pulse.</p>
+        <label class="reticle" id="dropzone" style="pointer-events:auto;">
+          <input type="file" id="file-input">
+          <strong>Drop file here</strong>
+          <span>SHA-256 // LOCAL</span>
+        </label>
+        <div class="hash-open" id="hash-out" aria-live="polite" style="pointer-events:auto;">
+          <div class="hash-meta" id="hash-meta">SHA-256 ready</div>
+          <div class="hash-val" id="hash-val"></div>
+          <input type="text" id="record-label" class="label-input" maxlength="64" placeholder="Optional public label (never include private info)">
+          <pre class="payload-pre" id="payload-pre"></pre>
+          <div><button type="button" class="btn sm" id="copy-hash">Copy SHA-256</button></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Chapter 04: Skyline Overlook -->
+  <section class="chapter" id="skyline" style="min-height:46vh; border-bottom:none;">
+    <div class="wrap chapter-inner" style="max-width:min(92vw, 1100px);">
+      <div class="warn-box" style="max-width:740px;">
+        <h3>Skyline // Unaudited Testnet Notice</h3>
+        <p>SUD Chain runs <code>SUD-CHAIN-TESTNET-1</code>. It has not been audited and the transaction format may still change. Do not put real value on it.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer style="pointer-events:auto;">
+  <div class="wrap">
+    <div class="foot-grid">
+      <div>
+        <div class="foot-brand">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" aria-hidden="true">
+            <rect width="120" height="120" rx="24" fill="#FF8A3D"/>
+            <path d="M43 26 60 43 43 60 26 43Z" fill="#070A12"/>
+            <path d="M77 26 94 43 77 60 60 43Z" fill="#070A12"/>
+            <path d="M43 60 60 77 43 94 26 77Z" fill="#070A12"/>
+          </svg>
+          <span>SUD Chain</span>
+        </div>
+        <p>Open-source proof-of-work blockchain with Falcon-512 signatures and BLAKE3 hashing.</p>
+      </div>
+      <div>
+        <h4>Introduction</h4>
+        <ul>
+          <li><a href="#canyon">Canyon Flight</a></li>
+          <li><a href="en/getting-started/index.html">Get started</a></li>
+          <li><a href="en/wallets/index.html">Wallets</a></li>
+          <li><a href="en/faq/index.html">FAQ</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Resources</h4>
+        <ul>
+          <li><a href="en/developers/index.html">Developers</a></li>
+          <li><a href="en/security/index.html">Security</a></li>
+          <li><a href="en/downloads/index.html">Downloads</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Participate</h4>
+        <ul>
+          <li><a href="en/github/index.html">GitHub &amp; Source</a></li>
+          <li><a href="https://github.com/BitTracer25/SUD/issues" target="_blank" rel="noopener">Report an issue</a></li>
+          <li><a href="https://github.com/BitTracer25/SUD/blob/main/LICENSE" target="_blank" rel="noopener">Apache-2.0 License</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="foot-bottom">
+      <span>© SUD Chain Project · Apache License 2.0</span>
+      <span>SUD-CHAIN-TESTNET-1</span>
+    </div>
+  </div>
+</footer>
+
+<script>
+  const navToggle = document.querySelector('.nav-toggle');
+  const navLinks = document.querySelector('.nav-links');
+  if (navToggle && navLinks) {
+    navToggle.addEventListener('click', () => {
+      const open = navLinks.classList.toggle('open');
+      navToggle.setAttribute('aria-expanded', String(open));
+    });
+  }
+
+  const dropzone = document.getElementById('dropzone');
+  const fileInput = document.getElementById('file-input');
+  const hashOut = document.getElementById('hash-out');
+  const hashMeta = document.getElementById('hash-meta');
+  const hashVal = document.getElementById('hash-val');
+  const copyHash = document.getElementById('copy-hash');
+  const recordLabel = document.getElementById('record-label');
+  const payloadPre = document.getElementById('payload-pre');
+  let lastDigest = '';
+
+  function updatePayload() {
+    if (!lastDigest || !payloadPre) return;
+    payloadPre.textContent = JSON.stringify({
+      network_id: 'SUD-CHAIN-TESTNET-1',
+      tx_version: 1,
+      type: 'RECORD',
+      fee_sud: 5,
+      commitment_sha256: lastDigest,
+      public_label: (recordLabel.value || '').trim() || '(none)',
+      receipt: 'SIMULATED (local preview — not broadcast)'
+    }, null, 2);
+  }
+  if (recordLabel) recordLabel.addEventListener('input', updatePayload);
+
+  async function hashFile(file) {
+    if (!file) return;
+    hashOut.classList.add('show');
+    hashMeta.textContent = `Etching ${file.name}…`;
+    hashVal.textContent = '';
+    try {
+      const buf = await file.arrayBuffer();
+      const digest = await crypto.subtle.digest('SHA-256', buf);
+      lastDigest = Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
+      hashMeta.textContent = `SHA-256 for ${file.name} (${(file.size / 1024).toFixed(1)} KB) — local only`;
+      hashVal.textContent = lastDigest;
+      updatePayload();
+      window.dispatchEvent(new CustomEvent('sud-tower-pulse'));
+    } catch (err) {
+      hashMeta.textContent = 'Could not compute hash.';
+      hashVal.textContent = String(err);
+    }
+  }
+  fileInput.addEventListener('change', (e) => hashFile(e.target.files[0]));
+  ['dragenter', 'dragover'].forEach((ev) => dropzone.addEventListener(ev, (e) => { e.preventDefault(); dropzone.classList.add('drag'); }));
+  ['dragleave', 'drop'].forEach((ev) => dropzone.addEventListener(ev, (e) => { e.preventDefault(); dropzone.classList.remove('drag'); }));
+  dropzone.addEventListener('drop', (e) => { if (e.dataTransfer && e.dataTransfer.files[0]) hashFile(e.dataTransfer.files[0]); });
+  copyHash.addEventListener('click', async () => {
+    if (!hashVal.textContent) return;
+    try {
+      await navigator.clipboard.writeText(hashVal.textContent);
+      copyHash.textContent = 'Copied';
+      setTimeout(() => { copyHash.textContent = 'Copy SHA-256'; }, 1400);
+    } catch (_) {}
+  });
+</script>
+
+<script type="module">
+  import * as THREE from 'https://esm.sh/three@0.170.0';
+  import gsap from 'https://esm.sh/gsap@3.12.5';
+  import { ScrollTrigger } from 'https://esm.sh/gsap@3.12.5/ScrollTrigger';
+
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  gsap.registerPlugin(ScrollTrigger);
+
+  const canvas = document.getElementById('city-3d');
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+
+  const scene = new THREE.Scene();
+  scene.fog = new THREE.FogExp2(0x070a12, 0.024);
+  const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.1, 180);
+  camera.position.set(0, 8, 12);
+
+  const scrollGroup = new THREE.Group();
+  const cityGroup = new THREE.Group();
+  scrollGroup.add(cityGroup);
+  scene.add(scrollGroup);
+
+  const towerMat = new THREE.MeshBasicMaterial({ color: 0x0a0e1a, transparent: true, opacity: 0.92 });
+  const edgeBlue = new THREE.LineBasicMaterial({ color: 0x7aa2ff, transparent: true, opacity: 0.36 });
+  const edgeEmber = new THREE.LineBasicMaterial({ color: 0xff8a3d, transparent: true, opacity: 0.58 });
+
+  // Urban canyon of brutalist obsidian block towers
+  for (let i = 0; i < 24; i++) {
+    const side = i % 2 === 0 ? -1 : 1;
+    const z = -Math.floor(i / 2) * 8.5 - 4;
+    const h = 10 + (i * 7 % 18);
+    const w = 2.8 + (i % 3) * 0.8;
+    const x = side * (6.2 + (i % 2) * 1.6);
+    const geo = new THREE.BoxGeometry(w, h, 3.2);
+    const t = new THREE.Mesh(geo, towerMat);
+    t.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), i % 3 === 0 ? edgeEmber : edgeBlue));
+    t.position.set(x, h / 2 - 4, z);
+    cityGroup.add(t);
+
+    if (i % 4 === 0) {
+      const bridge = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(-5.8, 6 + (i % 5), z),
+          new THREE.Vector3(5.8, 6 + (i % 5), z)
+        ]),
+        edgeEmber
+      );
+      cityGroup.add(bridge);
+    }
+  }
+
+  // Central Zero-Upload Forge Tower
+  const vaultGeo = new THREE.BoxGeometry(3.4, 24, 3.4);
+  const vaultMat = new THREE.LineBasicMaterial({ color: 0xff8a3d, transparent: true, opacity: 0.72 });
+  const vaultTower = new THREE.Mesh(vaultGeo, towerMat);
+  const vaultEdges = new THREE.LineSegments(new THREE.EdgesGeometry(vaultGeo), vaultMat);
+  vaultTower.add(vaultEdges);
+  vaultTower.position.set(0, 8, -72);
+  cityGroup.add(vaultTower);
+
+  let pulse = 0;
+  window.addEventListener('sud-tower-pulse', () => { pulse = 1; });
+
+  const inspectHud = document.getElementById('inspect-hud');
+  let dragX = 0, dragY = 0, velX = 0, velY = 0;
+  let dragging = false, lx = 0, ly = 0;
+  window.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('header, footer, a, button, label, input')) return;
+    dragging = true; lx = e.clientX; ly = e.clientY;
+    document.body.style.cursor = 'grabbing';
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    velY = (e.clientX - lx) * 0.004; velX = (e.clientY - ly) * 0.003;
+    dragY += velY; dragX = Math.max(-0.28, Math.min(0.28, dragX + velX));
+    lx = e.clientX; ly = e.clientY;
+    if (inspectHud) inspectHud.textContent = '[ RESET VIEW ]';
+  });
+  ['pointerup', 'pointercancel'].forEach((ev) => window.addEventListener(ev, () => { dragging = false; document.body.style.cursor = ''; }));
+  function resetAngle() { dragX = 0; dragY = 0; velX = 0; velY = 0; if (inspectHud) inspectHud.textContent = 'DRAG TO LOOK AROUND'; }
+  canvas.addEventListener('dblclick', resetAngle);
+  if (inspectHud) inspectHud.addEventListener('click', resetAngle);
+
+  if (!reduced) {
+    const tl = gsap.timeline({
+      scrollTrigger: { trigger: 'main', start: 'top top', end: 'bottom bottom', scrub: 0.7 }
+    });
+    tl.to(camera.position, { z: -56, y: 5.5, duration: 0.6 }, 0)
+      .to(camera.position, { z: -60, y: 26, duration: 0.35 }, 0.65);
+  }
+
+  function animate() {
+    if (!reduced && pulse > 0) {
+      vaultMat.opacity = 0.72 + pulse * 0.28;
+      vaultMat.color.setHex(0x5fd3a0);
+      pulse = Math.max(0, pulse - 0.015);
+      if (pulse === 0) vaultMat.color.setHex(0xff8a3d);
+    }
+    if (!dragging) { dragY += velY; dragX = Math.max(-0.28, Math.min(0.28, dragX + velX)); velX *= 0.92; velY *= 0.92; }
+    camera.rotation.order = 'YXZ';
+    camera.rotation.y = dragY;
+    camera.rotation.x = dragX;
+    renderer.render(scene, camera);
+    requestAnimationFrame(animate);
+  }
+  animate();
+
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+</script>
+</body>
+</html>

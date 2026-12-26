@@ -1,0 +1,40 @@
+name: Build Release & Checksums
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+      - name: Build node and CLI (--locked)
+        run: cargo build --release -p sud-node -p sud-cli --locked
+      - name: Generate SHA256SUMS.txt
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item target/release/pqc_wallet.exe dist/
+          Copy-Item target/release/pqc_cli.exe dist/
+          Get-FileHash -Algorithm SHA256 dist/*.exe |
+            ForEach-Object { "$($_.Hash.ToLower())  $(Split-Path $_.Path -Leaf)" } |
+            Set-Content -Path dist/SHA256SUMS.txt -Encoding ascii
+      - name: Upload release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: sud-chain-windows-x64
+          path: dist/
+      - name: Attach to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
