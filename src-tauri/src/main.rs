@@ -337,6 +337,59 @@ fn save_settings(api_url: String, api_token: String) -> Result<(), String> {
     std::fs::write(config_path(), text).map_err(|e| e.to_string())
 }
 
+const RECORD_FEE: u64 = 5;
+
+/// Stores a file's SHA-256 and a label on the chain. The file itself never leaves this PC.
+#[tauri::command]
+async fn create_record(file_hash: String, label: String, state: State<'_, AppState>) -> Result<String, String> {
+    let keys = unlocked_keys(&state)?;
+    let me = address_hex(&keys);
+    let hash: [u8; 32] = hex::decode(&file_hash)
+        .ok()
+        .and_then(|b| <[u8; 32]>::try_from(b).ok())
+        .ok_or_else(|| "File hash must be 64 hex characters.".to_string())?;
+    let payload = pqc_wallet::record::record_payload(&hash, label.trim())?;
+
+    let utxos = api_get(&format!("/utxos/{}", me))?;
+    let mut inputs = Vec::new();
+    let mut total = 0u64;
+    for u in utxos.as_array().cloned().unwrap_or_default() {
+        if total > RECORD_FEE {
+            break;
+        }
+        if !u["spendable"].as_bool().unwrap_or(false) {
+            continue;
+        }
+        let prev: [u8; 32] = hex::decode(u["txHash"].as_str().unwrap_or(""))
+            .ok()
+            .and_then(|b| <[u8; 32]>::try_from(b).ok())
+            .ok_or_else(|| "Node sent an invalid coin reference.".to_string())?;
+        total += u["amount"].as_u64().unwrap_or(0);
+        inputs.push(TxInput {
+            prev_tx_hash: prev,
+            output_index: u["index"].as_u64().unwrap_or(0) as u32,
+            signature: vec![],
+            public_key: vec![],
+        });
+    }
+    if total <= RECORD_FEE {
+        return Err(format!("Not enough spendable SUD: a record costs {} SUD in fees.", RECORD_FEE));
+    }
+
+    // Everything except the fee goes back to this wallet.
+    let outputs = vec![TxOutput {
+        recipient_address: crypto::derive_address(&keys.public_key),
+        amount: total - RECORD_FEE,
+    }];
+    let mut tx = Transaction { inputs, outputs, payload };
+    for i in 0..tx.inputs.len() {
+        tx.sign_input(i, &keys.secret_key, &keys.public_key);
+    }
+    let bytes = bincode::serialize(&tx).map_err(|e| e.to_string())?;
+    let answer = api_post("/tx", Some(json!({ "tx": hex::encode(bytes) })))?;
+    Ok(answer["txHash"].as_str().unwrap_or_default().to_string())
+}
+
 /// Starts the node in its own console window, where it asks for its password.
 #[tauri::command]
 fn start_node() -> Result<String, String> {
@@ -441,6 +494,7 @@ fn main() {
             dial_peer,
             start_node,
             get_settings,
+            create_record,
             save_settings,
         ])
         .run(tauri::generate_context!())

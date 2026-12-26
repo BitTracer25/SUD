@@ -541,6 +541,17 @@
                 </div>
             </section>
 
+            <section class="card" aria-labelledby="record-title">
+                <div class="card-head"><h2 id="record-title">Timestamp a file</h2><span class="sub">Only its fingerprint goes on the chain. The file stays on this PC.</span></div>
+                <div class="form-grid">
+                    <label class="span-2">File<input type="file" class="input" id="record-file"></label>
+                    <label class="span-2">Label<input type="text" class="input" id="record-label" maxlength="100" placeholder="For example: Contract v2"></label>
+                </div>
+                <div class="row end">
+                    <p class="err" id="record-err" role="alert" style="margin-right:auto;"></p>
+                    <button class="btn primary" id="btn-record">Record file</button>
+                </div>
+            </section>
             <section class="card">
                 <div class="card-head"><h2>Recent activity</h2></div>
                 <div class="table-wrap">
@@ -1083,6 +1094,35 @@
         }
     });
     loadSettings();
+
+    /* ---------- TIMESTAMP A FILE ---------- */
+    async function fileFingerprint(file) {
+        const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
+        return [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+    $('btn-record').addEventListener('click', async () => {
+        const err = $('record-err');
+        err.textContent = '';
+        const file = $('record-file').files[0];
+        const label = $('record-label').value.trim();
+        if (!file) { err.textContent = 'Choose a file first.'; return; }
+        if (!label) { err.textContent = 'Add a short label, for example "Contract v2".'; return; }
+        const btn = $('btn-record');
+        btn.disabled = true;
+        btn.textContent = 'Recording…';
+        try {
+            const hash = await fileFingerprint(file);
+            const txId = await invoke('create_record', { fileHash: hash, label });
+            toast(`File recorded. Transaction ${shortHash(txId)} is waiting to be mined.`, 'ok');
+            $('record-file').value = '';
+            $('record-label').value = '';
+        } catch (e) {
+            err.textContent = String(e);
+        } finally {
+            btn.disabled = false;
+            btn.textContent = 'Record file';
+        }
+    });
 
     /* ---------- WALLET ACTIVITY ---------- */
     let lastTxKey = '';
