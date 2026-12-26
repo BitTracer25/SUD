@@ -134,6 +134,13 @@ tbody tr:hover { background: rgba(122,162,255,.04); }
 .empty strong { color: var(--text); font-weight: 600; font-size: 17px; }
 .notice { border: 1px solid var(--bad); color: var(--text); border-radius: 10px; padding: var(--s4); background: rgba(255,107,122,.08); }
 
+        .field { display: grid; gap: 6px; }
+        .field label { font-size: 13px; color: var(--muted); }
+        .field-input { height: 44px; padding: 0 14px; border-radius: 10px; background: var(--bg); border: 1px solid var(--line); color: var(--text); font: 400 14px var(--mono); }
+        .field-input:focus { outline: none; border-color: var(--lattice); box-shadow: 0 0 0 3px rgba(122,162,255,.18); }
+        .notice-ok { border: 1px solid var(--ok); border-radius: 10px; padding: var(--s4); background: rgba(95,211,160,.08); margin-bottom: var(--s4); display: grid; gap: var(--s1); }
+        .row-actions { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+
 /* ---------- Mobile ---------- */
 @media (max-width: 900px) {
   .topbar { flex-wrap: wrap; padding: var(--s3) var(--s4); gap: var(--s3); }
@@ -172,6 +179,8 @@ tbody tr:hover { background: rgba(122,162,255,.04); }
       <a href="#/" data-tab="overview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>Overview</a>
       <a href="#/blocks" data-tab="blocks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="8.5" y="14" width="7" height="7" rx="1.5"/></svg>Blocks</a>
       <a href="#/txs" data-tab="txs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h13l-3-3M20 17H7l3 3"/></svg>Transactions</a>
+      <a href="#/node" data-tab="node"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/></svg>Node</a>
+      <a href="#/verify" data-tab="verify"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6l8-3z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>Verify</a>
       <a href="#/mempool" data-tab="mempool"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 12h4l2-6 4 12 2-6h6"/></svg>Mempool</a>
     </nav>
     <div class="net">
@@ -242,6 +251,14 @@ const mockCache = new Map();
 function mockBlockCached(h) { if (!mockCache.has(h)) mockCache.set(h, mockBlock(h)); return mockCache.get(h); }
 
 const Data = {
+  async records(hash) {
+    if (DATA_SOURCE === 'api') return api(`/records/${hash}`);
+    return [];
+  },
+  async peers() {
+    if (DATA_SOURCE === 'api') return api('/peers');
+    return [];
+  },
   async status() {
     if (DATA_SOURCE === 'api') return api('/status');
     const tip = mockBlockCached(MOCK_TIP);
@@ -452,6 +469,116 @@ async function viewTxs(token) {
   $('#tx-list').innerHTML = txsTable(txs);
 }
 
+/* ---------- Node status page ---------- */
+let nodeTimer = null;
+let savedApiToken = '';            // kept in this tab's memory only, never stored
+
+async function viewNode(token) {
+  setActiveTab('node'); setTitle('Node');
+  if (nodeTimer) { clearInterval(nodeTimer); nodeTimer = null; }
+  app.innerHTML = `
+    <section class="page" aria-labelledby="nd-title">
+      <div class="page-head"><h1 id="nd-title">Node</h1><p class="muted">Live status of the node serving this page. Refreshes every few seconds.</p></div>
+      <div class="stats" id="nd-stats">${Array.from({ length: 4 }, () => `<div class="stat"><div class="skeleton" style="width:50%"></div><div class="skeleton" style="width:70%;height:24px"></div></div>`).join('')}</div>
+      <section class="card" aria-labelledby="nd-peers-title">
+        <div class="card-head"><h2 id="nd-peers-title">Connected peers</h2><span class="muted" id="nd-peer-count"></span></div>
+        <div class="table-wrap" id="nd-peers">${skeletonRows(3)}</div>
+      </section>
+      <section class="card" aria-labelledby="connect-title">
+        <h2 id="connect-title">Connect to a peer</h2>
+        <p class="muted">Enter another node's address, for example /ip4/192.168.0.20/tcp/51234. Connecting needs the API token of this node.</p>
+        <div class="field"><label for="peer-addr">Peer address</label><input id="peer-addr" class="field-input" type="text" placeholder="/ip4/192.168.0.20/tcp/51234" autocomplete="off" spellcheck="false"></div>
+        <div class="field"><label for="api-token">API token</label><input id="api-token" class="field-input" type="password" placeholder="From blockchain_data\\api_token" autocomplete="off"></div>
+        <div class="row-actions"><button class="btn primary" id="btn-connect" type="button">Connect</button><span id="connect-msg" class="muted" role="status"></span></div>
+      </section>
+    </section>`;
+
+  $('#api-token').value = savedApiToken;
+  const refresh = async () => {
+    try {
+      const [s, peers] = await Promise.all([Data.status(), Data.peers()]);
+      $('#nd-stats').innerHTML = `
+        <div class="stat"><span class="label">Block height</span><span class="value">#${fmt(s.height)}</span><span class="sub">Last block ${s.lastBlockTime ? ago(s.lastBlockTime) : '—'}</span></div>
+        <div class="stat"><span class="label">Mining</span><span class="value">${s.isMining ? 'On' : 'Off'}</span><span class="sub">Difficulty ${fmt(s.difficulty)}</span></div>
+        <div class="stat"><span class="label">Mempool</span><span class="value">${fmt(s.mempoolCount)}</span><span class="sub">Waiting transactions</span></div>
+        <div class="stat"><span class="label">Peers</span><span class="value">${fmt(s.peerCount)}</span><span class="sub">Tip ${esc(short(s.tipHash, 10, 8))}</span></div>`;
+      $('#nd-peer-count').textContent = `${fmt(peers.length)} connected`;
+      $('#nd-peers').innerHTML = peers.length
+        ? `<table><thead><tr><th scope="col">Peer ID</th><th scope="col">Status</th></tr></thead><tbody>${peers.map(id => `<tr><td class="mono" title="${esc(id)}">${esc(short(id, 16, 10))}</td><td><span class="pill ok"><span class="dot"></span>Connected</span></td></tr>`).join('')}</tbody></table>`
+        : emptyState('No peers connected', 'Other nodes appear here once they connect, on your network or through the connect box below.');
+    } catch (e) {
+      $('#nd-stats').innerHTML = `<div class="notice" role="alert">Cannot reach this node: ${esc(e.message)}</div>`;
+    }
+  };
+  await refresh();
+  nodeTimer = setInterval(refresh, 4000);
+
+  $('#btn-connect').addEventListener('click', async () => {
+    const addr = $('#peer-addr').value.trim();
+    const typed = $('#api-token').value.trim();
+    const msg = $('#connect-msg');
+    savedApiToken = typed;
+    if (!addr.startsWith('/')) { msg.textContent = 'Enter a multiaddress that starts with /ip4/ or /dns/.'; return; }
+    if (!typed) { msg.textContent = 'Enter the API token of this node.'; return; }
+    if (DATA_SOURCE !== 'api') { msg.textContent = 'Open this page from the node (http://…:8080) to connect peers.'; return; }
+    msg.textContent = 'Sending…';
+    try {
+      const r = await fetch(`${API_BASE}/peers`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${typed}` },
+        body: JSON.stringify({ addr }),
+      });
+      if (r.status === 401) throw new Error('Wrong API token.');
+      if (!r.ok) throw new Error(`The node answered with HTTP ${r.status}.`);
+      msg.textContent = 'Connection requested. The peer appears in the list once connected.';
+      refresh();
+    } catch (e) {
+      msg.textContent = e.message;
+    }
+  });
+}
+
+/* ---------- Verify a file ---------- */
+async function fileFingerprintBrowser(file) {
+  const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
+  return [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function viewVerify(token) {
+  setActiveTab('verify'); setTitle('Verify a file');
+  if (nodeTimer) { clearInterval(nodeTimer); nodeTimer = null; }
+  app.innerHTML = `
+    <section class="page" aria-labelledby="vf-title">
+      <div class="page-head"><h1 id="vf-title">Verify a file</h1><p class="muted">Choose a file. Its fingerprint is computed in this browser, and only the fingerprint is checked against the chain. The file is not uploaded.</p></div>
+      <section class="card">
+        <div class="field"><label for="verify-file">File</label><input id="verify-file" class="field-input" type="file"></div>
+        <div id="verify-result" role="status" aria-live="polite"></div>
+      </section>
+    </section>`;
+  $('#verify-file').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    const out = $('#verify-result');
+    if (!file) { out.innerHTML = ''; return; }
+    out.innerHTML = '<p class="muted">Checking…</p>';
+    try {
+      const hash = await fileFingerprintBrowser(file);
+      if (DATA_SOURCE !== 'api') {
+        out.innerHTML = `<p class="muted">Fingerprint ${esc(hash)}. Open this page from the node to check it against the chain.</p>`;
+        return;
+      }
+      const list = await Data.records(hash);
+      out.innerHTML = list.length
+        ? `<div class="notice-ok"><strong>Recorded on the chain.</strong><p class="muted">Fingerprint <span class="mono">${esc(hash)}</span></p></div>
+           <div class="table-wrap"><table><thead><tr><th scope="col">Label</th><th scope="col">Block</th><th scope="col">Time (UTC)</th><th scope="col" class="num">Confirmations</th></tr></thead><tbody>
+           ${list.map(r => `<tr><td>${esc(r.label)}</td><td><a href="#/block/${r.block}">#${fmt(r.block)}</a></td><td class="muted">${utc(r.timestamp).slice(0, 19)}</td><td class="num">${fmt(r.confirmations)}</td></tr>`).join('')}
+           </tbody></table></div>`
+        : `<div class="notice" role="status"><strong>No record found for this file.</strong><p class="muted" style="margin-top:6px">Its fingerprint is not on the chain. The record may still be waiting to be mined.</p><p class="muted mono" style="margin-top:6px">${esc(hash)}</p></div>`;
+    } catch (err) {
+      out.innerHTML = `<div class="notice" role="alert">${esc(err.message)}</div>`;
+    }
+  });
+}
+
 async function viewMempool(token) {
   setActiveTab('mempool'); setTitle('Mempool');
   app.innerHTML = `
@@ -602,6 +729,8 @@ async function route() {
     if (parts[0] === 'blocks') return viewBlocks(token, Math.max(0, Number(parts[1]) || 0));
     if (parts[0] === 'txs') return viewTxs(token);
     if (parts[0] === 'mempool') return viewMempool(token);
+    if (parts[0] === 'node') return viewNode(token);
+    if (parts[0] === 'verify') return viewVerify(token);
     if (parts[0] === 'block' && parts[1]) return viewBlock(token, parts[1]);
     if (parts[0] === 'tx' && parts[1]) return viewTx(token, parts[1]);
     if (parts[0] === 'address' && parts[1]) return viewAddress(token, parts[1]);

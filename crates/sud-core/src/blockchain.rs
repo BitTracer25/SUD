@@ -288,5 +288,6 @@ pub fn genesis_transactions() -> Vec<crate::transaction::Transaction> {
     vec![Transaction {
         inputs: vec![],
         outputs: vec![TxOutput { recipient_address: genesis_address(), amount: 100 }],
+            payload: Vec::new(),
     }]
 }

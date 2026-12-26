@@ -1,7 +1,6 @@
 # Rust/Tauri Build Artifacts
 /target/
 /src-tauri/target/
-Cargo.lock
 
 # Blockchain Data & Private Keys (CRITICAL)
 blockchain_data/
@@ -15,3 +14,8 @@ wallet.json
 .DS_Store
 
 .idea/
+
+# Node binary copied in for the installer, and the autostart password file
+src-tauri/binaries/
+node.pass
+api_token

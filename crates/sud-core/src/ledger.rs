@@ -85,6 +85,9 @@ impl UtxoLedger {
 
     /// Verifies all inputs, signatures, values, and coinbase maturity, returning fee without modifying state
     pub fn verify_transaction_fee(&self, tx: &Transaction, current_height: u64) -> Result<u64, String> {
+        if tx.payload.len() > crate::record::MAX_PAYLOAD_LEN {
+            return Err(format!("Payload too large (max {} bytes)", crate::record::MAX_PAYLOAD_LEN));
+        }
         let mut total_input_amount: u64 = 0;
 
         for (input_idx, input) in tx.inputs.iter().enumerate() {

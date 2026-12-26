@@ -264,7 +264,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 });
             }
 
-            let mut tx = Transaction { inputs, outputs };
+            let mut tx = Transaction { inputs, outputs, payload: Vec::new() };
 
             // 3. Sign inputs with unlocked Falcon-512 key
             sign_transaction(&mut tx, selected_inputs.len(), &sk_bytes, &pk_bytes);
