@@ -4,6 +4,15 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 pub const BLOCK_REWARD: u64 = 50;
 
+/// Rejects a block larger than the network limit.
+pub fn check_block_size(block: &Block) -> Result<(), String> {
+    let size = bincode::serialized_size(block).map_err(|e| e.to_string())? as usize;
+    if size > crate::params::MAX_BLOCK_BYTES {
+        return Err(format!("Block too large: {} bytes (max {})", size, crate::params::MAX_BLOCK_BYTES));
+    }
+    Ok(())
+}
+
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 pub struct BlockHeader {
     pub prev_block_hash: [u8; 32],
@@ -76,6 +85,7 @@ impl Block {
                     recipient_address: miner,
                     amount: BLOCK_REWARD + total_fees,
                 }],
+                payload: Vec::new(),
             };
             transactions.insert(0, coinbase_tx);
         }

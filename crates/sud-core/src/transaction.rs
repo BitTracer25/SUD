@@ -25,6 +25,8 @@ pub struct TxOutput {
 pub struct Transaction {
     pub inputs: Vec<TxInput>,
     pub outputs: Vec<TxOutput>,
+    /// Optional data stored with the transaction (for example a record). Signed with it.
+    pub payload: Vec<u8>,
 }
 
 impl Transaction {
@@ -35,12 +37,16 @@ impl Transaction {
 
     pub fn get_signing_data(&self, input_index: usize) -> Vec<u8> {
         let mut data = Vec::new();
+        data.extend_from_slice(crate::params::NETWORK_ID);
+        data.push(crate::params::TX_VERSION);
         data.extend_from_slice(&self.inputs[input_index].prev_tx_hash);
         data.extend_from_slice(&self.inputs[input_index].output_index.to_le_bytes());
         for output in &self.outputs {
             data.extend_from_slice(&output.recipient_address);
             data.extend_from_slice(&output.amount.to_le_bytes());
         }
+        data.extend_from_slice(&(self.payload.len() as u32).to_le_bytes());
+        data.extend_from_slice(&self.payload);
         data
     }
 

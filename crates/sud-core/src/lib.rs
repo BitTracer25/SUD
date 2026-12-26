@@ -5,6 +5,8 @@ pub mod keystore;
 pub mod ledger;
 pub mod mempool;
 pub mod network;
+pub mod params;
+pub mod record;
 pub mod rpc;
 pub mod storage;
 pub mod transaction;

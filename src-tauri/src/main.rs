@@ -60,14 +60,35 @@ fn agent() -> &'static ureq::Agent {
     })
 }
 
+/// Settings file: node address and an optional API token for a node that is not on this PC.
+fn config_path() -> PathBuf {
+    app_dir().join("config.json")
+}
+
+fn load_config() -> Value {
+    std::fs::read_to_string(config_path())
+        .ok()
+        .and_then(|t| serde_json::from_str::<Value>(&t).ok())
+        .unwrap_or_else(|| json!({}))
+}
+
 fn api_url() -> String {
-    std::env::var("SUD_API_URL").unwrap_or_else(|_| DEFAULT_API_URL.to_string())
+    load_config()["apiUrl"]
+        .as_str()
+        .filter(|s| !s.trim().is_empty())
+        .map(|s| s.trim().trim_end_matches('/').to_string())
+        .or_else(|| std::env::var("SUD_API_URL").ok())
+        .unwrap_or_else(|| DEFAULT_API_URL.to_string())
 }
 
 fn api_token() -> Result<String, String> {
+    let saved = load_config()["apiToken"].as_str().unwrap_or("").trim().to_string();
+    if !saved.is_empty() {
+        return Ok(saved);
+    }
     std::fs::read_to_string(node_dir().join("api_token"))
         .map(|t| t.trim().to_string())
-        .map_err(|_| "The node has not created its API token. Start the node first.".to_string())
+        .map_err(|_| "No API token. Start the local node, or enter the node's token in Settings.".to_string())
 }
 
 fn http_error(e: ureq::Error) -> String {
@@ -225,7 +246,7 @@ async fn send_transaction(to: String, amount: u64, fee: u64, state: State<'_, Ap
     }
 
     // Sign every input locally. The secret key never leaves this app.
-    let mut tx = Transaction { inputs, outputs };
+    let mut tx = Transaction { inputs, outputs, payload: Vec::new() };
     for i in 0..tx.inputs.len() {
         tx.sign_input(i, &keys.secret_key, &keys.public_key);
     }
@@ -289,6 +310,84 @@ async fn toggle_mining(state: State<'_, AppState>) -> Result<bool, String> {
 async fn dial_peer(peer_addr: String) -> Result<String, String> {
     api_post("/peers", Some(json!({ "addr": peer_addr })))?;
     Ok("Connection request sent.".to_string())
+}
+
+#[tauri::command]
+fn get_settings() -> Value {
+    let cfg = load_config();
+    json!({
+        "apiUrl": api_url(),
+        "tokenSaved": !cfg["apiToken"].as_str().unwrap_or("").is_empty(),
+    })
+}
+
+#[tauri::command]
+fn save_settings(api_url: String, api_token: String) -> Result<(), String> {
+    let url = api_url.trim().trim_end_matches('/').to_string();
+    if !(url.starts_with("http://") || url.starts_with("https://")) {
+        return Err("Node address must start with http:// or https://".to_string());
+    }
+    let mut cfg = load_config();
+    cfg["apiUrl"] = json!(url);
+    let token = api_token.trim();
+    if !token.is_empty() {
+        cfg["apiToken"] = json!(token); // empty means: keep the saved token
+    }
+    let text = serde_json::to_string_pretty(&cfg).map_err(|e| e.to_string())?;
+    std::fs::write(config_path(), text).map_err(|e| e.to_string())
+}
+
+const RECORD_FEE: u64 = 5;
+
+/// Stores a file's SHA-256 and a label on the chain. The file itself never leaves this PC.
+#[tauri::command]
+async fn create_record(file_hash: String, label: String, state: State<'_, AppState>) -> Result<String, String> {
+    let keys = unlocked_keys(&state)?;
+    let me = address_hex(&keys);
+    let hash: [u8; 32] = hex::decode(&file_hash)
+        .ok()
+        .and_then(|b| <[u8; 32]>::try_from(b).ok())
+        .ok_or_else(|| "File hash must be 64 hex characters.".to_string())?;
+    let payload = pqc_wallet::record::record_payload(&hash, label.trim())?;
+
+    let utxos = api_get(&format!("/utxos/{}", me))?;
+    let mut inputs = Vec::new();
+    let mut total = 0u64;
+    for u in utxos.as_array().cloned().unwrap_or_default() {
+        if total > RECORD_FEE {
+            break;
+        }
+        if !u["spendable"].as_bool().unwrap_or(false) {
+            continue;
+        }
+        let prev: [u8; 32] = hex::decode(u["txHash"].as_str().unwrap_or(""))
+            .ok()
+            .and_then(|b| <[u8; 32]>::try_from(b).ok())
+            .ok_or_else(|| "Node sent an invalid coin reference.".to_string())?;
+        total += u["amount"].as_u64().unwrap_or(0);
+        inputs.push(TxInput {
+            prev_tx_hash: prev,
+            output_index: u["index"].as_u64().unwrap_or(0) as u32,
+            signature: vec![],
+            public_key: vec![],
+        });
+    }
+    if total <= RECORD_FEE {
+        return Err(format!("Not enough spendable SUD: a record costs {} SUD in fees.", RECORD_FEE));
+    }
+
+    // Everything except the fee goes back to this wallet.
+    let outputs = vec![TxOutput {
+        recipient_address: crypto::derive_address(&keys.public_key),
+        amount: total - RECORD_FEE,
+    }];
+    let mut tx = Transaction { inputs, outputs, payload };
+    for i in 0..tx.inputs.len() {
+        tx.sign_input(i, &keys.secret_key, &keys.public_key);
+    }
+    let bytes = bincode::serialize(&tx).map_err(|e| e.to_string())?;
+    let answer = api_post("/tx", Some(json!({ "tx": hex::encode(bytes) })))?;
+    Ok(answer["txHash"].as_str().unwrap_or_default().to_string())
 }
 
 /// Starts the node in its own console window, where it asks for its password.
@@ -394,6 +493,9 @@ fn main() {
             toggle_mining,
             dial_peer,
             start_node,
+            get_settings,
+            create_record,
+            save_settings,
         ])
         .run(tauri::generate_context!())
         .expect("error while running SUD Chain");

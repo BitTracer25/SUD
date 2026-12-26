@@ -541,6 +541,17 @@
                 </div>
             </section>
 
+            <section class="card" aria-labelledby="record-title">
+                <div class="card-head"><h2 id="record-title">Timestamp a file</h2><span class="sub">Only its fingerprint goes on the chain. The file stays on this PC.</span></div>
+                <div class="form-grid">
+                    <label class="span-2">File<input type="file" class="input" id="record-file"></label>
+                    <label class="span-2">Label<input type="text" class="input" id="record-label" maxlength="100" placeholder="For example: Contract v2"></label>
+                </div>
+                <div class="row end">
+                    <p class="err" id="record-err" role="alert" style="margin-right:auto;"></p>
+                    <button class="btn primary" id="btn-record">Record file</button>
+                </div>
+            </section>
             <section class="card">
                 <div class="card-head"><h2>Recent activity</h2></div>
                 <div class="table-wrap">
@@ -591,6 +602,14 @@
 
         <!-- NODE -->
         <main class="content view" id="view-node">
+            <section class="card" aria-labelledby="settings-title">
+                <h2 id="settings-title">Node connection</h2>
+                <p class="sub">Connect to your own node or one on your network. Leave the token empty to use the token of the node on this PC.</p>
+                <label>Node address<input type="url" class="input" id="node-url" placeholder="http://192.168.0.20:8080" autocomplete="off" spellcheck="false"></label>
+                <label>Node API token (optional)<input type="password" class="input" id="node-token" placeholder="Not set" autocomplete="off"></label>
+                <div class="row end"><button class="btn primary" id="btn-save-settings">Save connection</button></div>
+                <p class="err" id="settings-err" role="alert"></p>
+            </section>
             <section class="card">
                 <div class="card-head"><h2>Local node</h2><button class="btn primary" id="btn-start-node">Start node</button></div>
                 <p class="sub">The wallet talks to the node at <span class="mono" id="node-api-url"></span>. Start the node if it is not running; it asks for its password in its own window.</p>
@@ -1052,7 +1071,58 @@
             toast(String(e), 'err');
         }
     });
-    $('node-api-url').textContent = 'http://127.0.0.1:8080';
+    async function loadSettings() {
+        try {
+            const cfg = await invoke('get_settings');
+            $('node-url').value = cfg.apiUrl;
+            $('node-api-url').textContent = cfg.apiUrl;
+            $('node-token').placeholder = cfg.tokenSaved ? 'Saved on this PC (leave empty to keep it)' : 'Not set (the local node token is used)';
+        } catch (e) {
+            toast(String(e), 'err');
+        }
+    }
+    $('btn-save-settings').addEventListener('click', async () => {
+        const err = $('settings-err');
+        err.textContent = '';
+        try {
+            await invoke('save_settings', { apiUrl: $('node-url').value, apiToken: $('node-token').value });
+            $('node-token').value = '';
+            toast('Connection saved.', 'ok');
+            await loadSettings();
+        } catch (e) {
+            err.textContent = String(e);
+        }
+    });
+    loadSettings();
+
+    /* ---------- TIMESTAMP A FILE ---------- */
+    async function fileFingerprint(file) {
+        const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
+        return [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+    $('btn-record').addEventListener('click', async () => {
+        const err = $('record-err');
+        err.textContent = '';
+        const file = $('record-file').files[0];
+        const label = $('record-label').value.trim();
+        if (!file) { err.textContent = 'Choose a file first.'; return; }
+        if (!label) { err.textContent = 'Add a short label, for example "Contract v2".'; return; }
+        const btn = $('btn-record');
+        btn.disabled = true;
+        btn.textContent = 'Recording…';
+        try {
+            const hash = await fileFingerprint(file);
+            const txId = await invoke('create_record', { fileHash: hash, label });
+            toast(`File recorded. Transaction ${shortHash(txId)} is waiting to be mined.`, 'ok');
+            $('record-file').value = '';
+            $('record-label').value = '';
+        } catch (e) {
+            err.textContent = String(e);
+        } finally {
+            btn.disabled = false;
+            btn.textContent = 'Record file';
+        }
+    });
 
     /* ---------- WALLET ACTIVITY ---------- */
     let lastTxKey = '';

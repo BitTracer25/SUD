@@ -1,168 +1,225 @@
-# SUD-CHAIN: Post-Quantum Blockchain Node
+# SUD Chain
 
-[![Rust](https://img.shields.io/badge/Rust-1.90+-orange.svg)](https://www.rust-lang.org/)
-[![Tauri](https://img.shields.io/badge/Tauri-2-blue.svg)](https://tauri.app/)
-[![Crypto](https://img.shields.io/badge/Crypto-Falcon--512-success.svg)](https://csrc.nist.gov/pubs/fips/204/final)
-[![Network](https://img.shields.io/badge/Network-libp2p-purple.svg)](https://libp2p.io/)
+SUD Chain is a proof-of-work blockchain with post-quantum signatures. It has:
 
-SUD-CHAIN is a Proof-of-Work blockchain written in Rust. Transactions are signed with the NIST-family lattice-based signature scheme Falcon-512 (FN-DSA) instead of ECDSA, so signatures are not vulnerable to Shor's algorithm. Nodes talk to each other over libp2p.
+- a **node** that syncs with peers, mines blocks, and serves an HTTP API and a public-facing explorer,
+- a **desktop wallet** that connects to any node, signs transactions on your PC, and can record file fingerprints on the chain,
+- a **command-line wallet** for the terminal,
+- a **web explorer** served by the node, with a Verify page for checking files.
 
-The project ships in two forms:
-
-- **Desktop app** (`src-tauri/`): a Tauri GUI with a wallet, miner, chain explorer, and peer connection panel.
-- **Headless node and CLI** (`src/`): a node daemon with a local RPC port, plus `pqc_cli` for managing a wallet from the terminal.
+> **Status: test network.** The chain has not been audited, the transaction format still changes between versions, and there is no license file yet. Don't put real value on it.
 
 ---
 
 ## Features
 
-* **Post-quantum signatures:** Falcon-512 keys (897-byte public, 1281-byte secret) and signatures of about 650 to 660 bytes.
-* **Proof-of-Work consensus:** Nakamoto-style longest-chain rule with chain-work comparison, fork detection, and reorganization (`try_reorganize`). Orphaned transactions go back to the mempool.
-* **Difficulty adjustment:** Recalculated every 5 blocks against a 10-second target block time.
-* **UTXO ledger:** Bitcoin-style inputs and outputs. Coinbase rewards (50 SUD per block) are spendable only after 10 confirmations, enforced from height 540 onward.
-* **Mempool:** Fee-rate prioritization, replace-by-fee (RBF) with a minimum fee-rate bump, and a 5,000-transaction cap that evicts the lowest fee-rate transactions.
-* **libp2p networking:** Gossipsub for transactions and blocks, a custom request-response sync protocol for block download, Kademlia DHT for peer routing, and mDNS for local discovery.
-* **Encrypted wallet:** Secret keys are encrypted with AES-256-GCM. The encryption key is derived from your password with Argon2id.
+- **Falcon-512 signatures** (NIST FN-DSA family): 897-byte public keys, signatures of about 650 to 660 bytes.
+- **BLAKE3** for block and transaction hashes, and wallet addresses.
+- **Proof of work** with difficulty adjustment, and chain reorganisation to the heaviest chain.
+- **UTXO ledger** with coinbase maturity: mining rewards are spendable after 10 confirmations.
+- **Mempool** with fee-rate ordering and replace-by-fee.
+- **libp2p networking**: Gossipsub for transactions and blocks, block sync, Kademlia, and mDNS discovery on the local network.
+- **Records**: store a file's SHA-256 fingerprint and a short label on the chain. The file never leaves your computer.
+- **Encrypted wallets**: Argon2id key derivation and AES-256-GCM encryption.
+- **Fee and size limits**: a minimum fee of 0.002 SUD per byte, blocks up to 1 MB, and peer messages up to 2 MB.
+- **Replay protection**: signed data includes the network ID, so transactions for one network are invalid on another.
 
 ---
 
-## Cryptography
+## Repository layout
 
-| Purpose | Algorithm | Notes |
-|---|---|---|
-| Transaction signatures | Falcon-512 (FN-DSA) | Via the `pqcrypto-falcon` crate |
-| Addresses | BLAKE3 hash of the public key | 32 bytes, hex-encoded |
-| Merkle roots, hashing | BLAKE3 | Via the `blake3` crate |
-| Keystore key derivation | Argon2id | Crate default parameters |
-| Keystore encryption | AES-256-GCM | 16-byte salt, 12-byte nonce |
-
-Each wallet address is the BLAKE3 hash of its Falcon-512 public key. Each input in a transaction carries its own signature and public key.
-
----
-
-## Networking
-
-* **Gossipsub topics:** `quantum-txs` (new transactions) and `quantum-blocks` (newly mined blocks).
-* **Sync protocol:** `/quantum-sync/1.0.0`. When a node connects to a peer, it requests blocks from its current height. It also requests a full chain from genesis when it sees a fork.
-* **Discovery:** mDNS finds peers on the local network. Kademlia handles routing, and you can add peers manually by multiaddress.
-* **Transport:** TCP with Noise encryption and Yamux multiplexing.
+```
+Cargo.toml              Workspace (no code of its own)
+crates/
+  sud-core/             Chain rules, Falcon-512, ledger, mempool, miner, P2P, storage, records
+  sud-node/             The node: P2P, mining, HTTP API, serves the explorer     (binary: pqc_wallet)
+  sud-cli/              Command-line wallet                                       (binary: pqc_cli)
+src-tauri/              Desktop wallet (Tauri app)
+ui/index.html           Desktop wallet interface
+web/explorer/index.html Web explorer, served by the node
+scripts/
+  prepare-node.ps1      Builds the node and copies it into the desktop app
+  build-installer.ps1   Builds the node and creates the Windows installer
+  node-autostart.ps1    Starts the node at Windows sign-in (optional)
+```
 
 ---
 
 ## Requirements
 
-* **Rust 1.90 or newer.** The desktop crate sets `rust-version = "1.90"` and the project uses Rust edition 2024.
-* **Tauri system dependencies** for the desktop app:
-  * Linux: WebKit2GTK and the other packages listed in the [Tauri prerequisites](https://tauri.app/start/prerequisites/)
-  * Windows: Microsoft C++ Build Tools and WebView2
-  * macOS: Xcode Command Line Tools
-* **Tauri CLI** for building the desktop app: `cargo install tauri-cli --version "^2"`
-
-No Node.js or npm is required. The UI is a single static HTML file in `ui/`.
+- Rust **1.90** or newer (`rustup`).
+- Windows 10 or 11 for the desktop app and scripts. Tauri needs WebView2, which current Windows installs include.
+- Tauri CLI for desktop builds: `cargo install tauri-cli --version "^2"`.
 
 ---
 
-## Getting Started
+## Quick start (Windows)
 
-### Clone the repository
+### 1. Start a node
 
-```bash
-git clone https://github.com/BitTracer25/SYD.git
-cd SYD
+From the project folder:
+
+```powershell
+cargo run -p sud-node --bin pqc_wallet -- "$env:USERPROFILE\.sud_chain\node" 9000 8080
 ```
 
-### Run the desktop app
+Arguments: the data folder, the command-line port (9000, local only), and the API port (8080). The API listens on `127.0.0.1` by default. To reach it from other devices on your network, add `--api-bind 0.0.0.0` at the end of the command.
 
-```bash
+On first start the node creates an encrypted wallet and asks you to choose a password of at least 8 characters. On later starts it asks for that password. In `cmd.exe`, use `"%USERPROFILE%\.sud_chain\node"` instead.
+
+Wait for:
+```
+[API] Listening on http://0.0.0.0:8080 (control endpoints need the token)
+```
+
+### 2. Open the explorer
+
+For a phone on the same Wi-Fi, start the node with `--api-bind 0.0.0.0` at the end of the command, then open `http://<your-PC-address>:8080/` (for example `http://192.168.0.102:8080/`). Allow the node through the Windows firewall on **private** networks only.
+
+The explorer has these tabs: **Overview**, **Blocks**, **Transactions**, **Node** (live status, peers, and a connect box), **Verify** (check a file), and **Mempool**.
+
+### 3. Start the desktop wallet
+
+In a second window:
+
+```powershell
+.\scripts\prepare-node.ps1
 cd src-tauri
 cargo tauri dev
 ```
 
-On first launch, create a wallet and set a password. The wallet is saved to `~/.sud_chain/wallet.json` (`%USERPROFILE%\.sud_chain\` on Windows). Unlock the wallet to start mining or sending transactions.
+`prepare-node.ps1` only has to be run before the first build and after node changes. The desktop app connects to `http://127.0.0.1:8080` by default. If the node isn't running, the app shows **Node offline**.
 
-### Build a release
-
-```bash
-cd src-tauri
-cargo tauri build
-```
-
-The installer or binary is written to `src-tauri/target/release/bundle/` (installers) and `src-tauri/target/release/` (the executable).
-
-### Run the headless node
-
-```bash
-cargo run --bin pqc_wallet -- [db_path] [rpc_port]
-```
-
-* `db_path` defaults to `blockchain_data`. The node stores its chain database there, and its encrypted wallet in `wallet.key`.
-* On first run the node creates an encrypted wallet and asks you to choose a password (at least 8 characters). On later runs it asks for that password.
-* For unattended runs, set `SUD_WALLET_PASSWORD` in the environment instead of typing it. Anyone who can read the environment of the process can then read the password, so use this with care.
-* An older unencrypted `wallet.key` is detected and migrated to encrypted storage on first start.
-* `rpc_port` defaults to `9000`. The node listens for CLI requests on `127.0.0.1` at this port.
-
-### Use the CLI wallet
-
-```bash
-cargo run --bin pqc_cli -- keygen                          # create an encrypted wallet.json
-cargo run --bin pqc_cli -- address                         # show your address
-cargo run --bin pqc_cli -- balance [hex_addr] [port]       # check a balance
-cargo run --bin pqc_cli -- status [port]                   # node height and difficulty
-cargo run --bin pqc_cli -- send <recipient> <amount> <fee> [port]
-```
-
-The CLI needs a running node on the RPC port. The `send` command signs the transaction locally and submits it through RPC.
+To use a different node, open the **Node** tab, enter its address and, for a node on another PC, its API token, and press **Save connection**.
 
 ---
 
-## Testing on a Local Network
+## Desktop wallet
 
-1. Start the desktop app on machine A and create a wallet.
-2. Start the desktop app on machine B on the same LAN.
-3. The two nodes should find each other through mDNS if multicast traffic is allowed. Check the peer count in the Node tab.
-4. If mDNS is blocked, copy the *P2P Listen Address* from the Node tab on A (for example `/ip4/192.168.1.5/tcp/51234/p2p/12D3...`) and paste it into *Manual Peer Connect* on B.
-5. Start mining on A. B receives the blocks over Gossipsub, verifies their proof-of-work, and updates its ledger.
+- **Wallet:** unlock with your password. Your keys are stored encrypted in `%USERPROFILE%\.sud_chain\wallet.json`.
+- **Send:** choose a recipient and amount. The transaction is signed on your PC, and only the signed transaction is sent to the node.
+- **Mining:** **Start mining** on the Mining tab. Rewards go to the desktop wallet. The Blocks view shows the chain, with the block being mined at the end.
+- **Timestamp a file:** choose a file and a short label. The app computes the file's SHA-256 locally and records it on the chain for 5 SUD in fees.
+- **Start node:** starts the bundled node in its own window, if the node program is next to the app.
 
 ---
 
-## Project Structure
+## Command-line wallet
 
-```text
-SYD/
-├── Cargo.toml              # Core crate "pqc_wallet" (library + node + CLI binaries)
-├── src/
-│   ├── lib.rs              # Module declarations
-│   ├── main.rs             # Headless node daemon (P2P loop, RPC server)
-│   ├── bin/pqc_cli.rs      # Command-line wallet client
-│   ├── block.rs            # Block header, Merkle root, mining, PoW check
-│   ├── blockchain.rs       # Chain state, difficulty adjustment, reorg logic
-│   ├── crypto.rs           # Falcon-512 keygen/sign/verify, BLAKE3 addresses
-│   ├── keystore.rs         # Argon2id + AES-256-GCM wallet encryption
-│   ├── ledger.rs           # UTXO set, signature checks, coinbase maturity
-│   ├── mempool.rs          # Pending transactions, fee priority, RBF
-│   ├── miner.rs            # Background PoW worker
-│   ├── network.rs          # libp2p swarm: Gossipsub, mDNS, Kademlia, sync
-│   ├── rpc.rs              # RPC request/response types
-│   ├── storage.rs          # sled-backed block storage
-│   └── transaction.rs      # Inputs, outputs, signing data
-├── src-tauri/
-│   ├── Cargo.toml          # Tauri app crate "app" (depends on pqc_wallet)
-│   ├── tauri.conf.json     # Window and bundle configuration
-│   └── src/main.rs         # Tauri commands and the P2P event loop for the GUI
-└── ui/
-    └── index.html          # Desktop UI: Wallet, Miner, Explorer, Node tabs
+```powershell
+cargo run -p sud-cli --bin pqc_cli -- keygen
+cargo run -p sud-cli --bin pqc_cli -- address
+cargo run -p sud-cli --bin pqc_cli -- balance [address] [port]
+cargo run -p sud-cli --bin pqc_cli -- status [port]
+cargo run -p sud-cli --bin pqc_cli -- send <recipient> <amount> <fee> [port]
 ```
 
+The CLI talks to the node's command-line port (9000 by default). It needs a running node.
+
 ---
 
-## Security Notes
+## Node API
 
-* **Back up `wallet.json` and your password.** Anyone with both can spend your funds. There is no recovery if you lose either one.
-* The headless node's `wallet.key` is encrypted with Argon2id and AES-256-GCM, the same scheme as `wallet.json`. A forgotten password cannot be recovered.
-* This is an experimental project. Test on a private network before using it with real value.
+All responses are JSON. Amounts are whole SUD. Times are Unix milliseconds.
+
+**Read-only (no token):**
+
+| Endpoint | Returns |
+|---|---|
+| `GET /api/status` | Height, difficulty, tip hash, mempool count, peer count, mining state, nonce and blocks-found counters |
+| `GET /api/blocks?to=H&limit=N` | Block summaries, newest first |
+| `GET /api/block/{height or hash}` | A block with its transactions |
+| `GET /api/txs?limit=N` | Recent transactions |
+| `GET /api/tx/{hash}` | One transaction |
+| `GET /api/mempool` | Pending transactions |
+| `GET /api/address/{address}` | Spendable and maturing balances, with history |
+| `GET /api/utxos/{address}` | Coins an address can spend (used by wallets) |
+| `GET /api/peers` | Connected peer IDs |
+| `GET /api/records` | Recent records |
+| `GET /api/records/{sha256}` | Records for one file fingerprint |
+
+**Control (token required):**
+
+| Endpoint | Does |
+|---|---|
+| `POST /api/tx` | Submit a signed transaction (hex-encoded) |
+| `POST /api/mining/start` and `/stop` | Start or stop mining |
+| `POST /api/mining/reward` | Set the address that receives mining rewards |
+| `POST /api/peers` | Connect to a peer multiaddress |
+
+Send the token as `Authorization: Bearer <token>`. The node creates the token on first start and stores it in its data folder as `api_token`.
+
+---
+
+## Data folders
+
+| Location | Contents |
+|---|---|
+| `%USERPROFILE%\.sud_chain\node\` | Desktop-managed node: chain database, node wallet (`wallet.key`), `api_token`, and `node.pass` if autostart is set up |
+| `%USERPROFILE%\.sud_chain\wallet.json` | Desktop wallet keys (encrypted) |
+| `%USERPROFILE%\.sud_chain\config.json` | Node address, and any saved API token for a remote node |
+
+Back up `wallet.json` and `wallet.key`, and your passwords. Losing them means losing access to those funds.
+
+---
+
+## Upgrading between versions
+
+The transaction format and genesis block have changed during development. Chain data from older versions won't load. On each machine:
+
+1. Stop the node and the desktop app.
+2. Delete the chain data: `blockchain_data` (or the `node` folder you use), and the desktop's old `blockchain_data`.
+3. Keep your wallet files (`wallet.json`, `wallet.key`).
+4. Start the node again.
+
+---
+
+## Autostart (optional)
+
+Start the node hidden at Windows sign-in:
+
+```powershell
+.\scripts\prepare-node.ps1
+.\scripts\node-autostart.ps1 -Install       # asks for the node password once
+.\scripts\node-autostart.ps1 -Uninstall     # removes the task and the password file
+```
+
+The password is stored in `%USERPROFILE%\.sud_chain\node\node.pass`, readable only by your Windows account. Autostart does not restart the node if it crashes later.
+
+---
+
+## Installer
+
+```powershell
+.\scripts\build-installer.ps1
+```
+
+This builds the node, bundles it with the desktop app, and creates an NSIS installer in the `target\release\bundle\nsis\` folder.
+
+---
+
+## Tests
+
+```powershell
+cargo test -p pqc_wallet --lib
+```
+
+The core library has 18 tests covering signatures, keystores, maturity, and records.
+
+---
+
+## Security notes
+
+- **The API listens on `127.0.0.1` by default.** Only use `--api-bind 0.0.0.0` on networks you trust. Read-only data is then visible to anyone who can reach the port. Control endpoints always need the token.
+- **Only expose the API on networks you trust.** Don't forward it to the internet until it has HTTPS and rate limiting.
+- **Records are public.** Anyone can read a record's label. Don't put private information in labels.
+- **Saved tokens are stored in plain text** in `config.json`, and the autostart password is stored in `node.pass`, protected only by file permissions.
+- **No independent security audit yet.** Falcon-512 is used through the `pqcrypto-falcon` crate, which wraps a reference implementation.
+
+Report security issues privately to the maintainer rather than in a public issue.
 
 ---
 
 ## License
 
-No license file is included in this repository yet. Until one is added, all rights are reserved by the author.
+Apache License 2.0. See the `LICENSE` file.
