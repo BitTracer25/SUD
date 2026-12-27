@@ -110,8 +110,8 @@ export default function App() {
 
       <main className="page-shell">
         {route === '/' && <IntroPage onNavigate={navigate} />}
-        {route === '/get-started' && <GetStartedPage onNavigate={navigate} />}
-        {route === '/wallets' && <WalletsPage onNavigate={navigate} />}
+        {route === '/get-started' && <GetStartedPage />}
+        {route === '/wallets' && <WalletsPage />}
         {route === '/security' && <SecurityPage />}
         {route === '/developers' && <DevelopersPage />}
         {route === '/faq' && <FaqPage onPulse={() => setPulseKey((p) => p + 1)} />}
