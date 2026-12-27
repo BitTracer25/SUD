@@ -536,7 +536,35 @@ td { color: var(--ink-soft); }
 .stage-canvas:active { cursor: grabbing; }
 .nav-links button { border: none; background: transparent; color: var(--ink-soft); font: inherit; cursor: pointer; padding: 0; text-shadow: var(--tshadow); }
 .nav-links button:hover, .nav-links button.active { color: var(--ember); }
-.page-shell { position: relative; z-index: 2; min-height: 100vh; padding: 104px 24px 88px; display: grid; place-items: center; pointer-events: none; }
+.page-shell { position: relative; z-index: 2; width: 100%; pointer-events: none; }
+.giant-band { min-height: 100vh; padding: 96px 0; display: flex; align-items: center; pointer-events: none; width: 100%; }
+.giant-copy { max-width: min(92vw, 1100px); margin-inline: auto; padding-inline: 24px; text-align: center; display: grid; gap: 20px; justify-items: center; pointer-events: none; width: 100%; }
+.giant-copy a, .giant-copy button, .giant-copy label, .giant-copy input { pointer-events: auto; }
+.giant-copy h1, .giant-copy h2 {
+  font-size: clamp(32px, 5vw, 68px); font-weight: 800; letter-spacing: -0.04em;
+  line-height: 1.0; color: #f4f1ea; text-shadow: 0 2px 30px rgba(7, 10, 18, 0.98);
+  overflow-wrap: break-word; margin: 0; max-width: 18ch;
+}
+.giant-copy p { max-width: 52ch; color: var(--ink-soft); font-size: 16.5px; text-shadow: 0 2px 30px rgba(7, 10, 18, 0.98); margin: 0; }
+.alt-num { font: 800 clamp(56px, 9vw, 112px)/0.9 var(--display); color: transparent; -webkit-text-stroke: 1.5px rgba(235, 231, 220, 0.8); letter-spacing: -0.04em; }
+.spec-lines { display: grid; gap: 16px; text-align: left; max-width: 720px; width: 100%; }
+.spec-line { padding-left: 18px; border-left: 1px solid var(--ember); display: grid; gap: 4px; }
+.spec-line strong { font: 500 11.5px var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--ember); text-shadow: 0 2px 24px rgba(7, 10, 18, 0.98); }
+.spec-line span { font-size: 14.5px; color: var(--ink-hi); text-shadow: 0 2px 28px rgba(7, 10, 18, 0.98); }
+.rpc-grid { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 32px; width: 100%; max-width: 900px; text-align: left; align-items: start; }
+.rpc-list { display: grid; gap: 6px; }
+.rpc-btn { border: none; border-left: 1px solid var(--line-bright); background: transparent; color: var(--ink-soft); font: 500 12.5px var(--mono); padding: 10px 14px; text-align: left; cursor: pointer; text-shadow: 0 2px 24px rgba(7, 10, 18, 0.98); }
+.rpc-btn:hover, .rpc-btn.active { border-left-color: var(--ember); color: var(--ember); }
+.rpc-out { padding-left: 18px; border-left: 1px solid var(--ember); display: grid; gap: 10px; }
+.rpc-pre { margin: 0; font: 400 12px/1.55 var(--mono); color: var(--ink-hi); white-space: pre-wrap; overflow-wrap: anywhere; text-shadow: 0 2px 28px rgba(7, 10, 18, 0.98); }
+.cli-line { border: none; border-bottom: 1px solid var(--ember); background: transparent; color: var(--ink-hi); font: 400 13.5px/1.6 var(--mono); padding: 8px 4px; cursor: pointer; max-width: 90vw; overflow-wrap: anywhere; text-shadow: 0 2px 28px rgba(7, 10, 18, 0.98); }
+.cli-line:hover { color: var(--ember); }
+.ember-link { font: 600 15px var(--display); color: #f4f1ea; padding-bottom: 6px; border-bottom: 2px solid var(--ember); cursor: pointer; background: transparent; border-top: none; border-left: none; border-right: none; text-shadow: 0 2px 30px rgba(7, 10, 18, 0.98); }
+.ember-link:hover { color: var(--ember); text-decoration: none; }
+.faq-filters { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; pointer-events: auto; }
+.f-btn { border: none; border-bottom: 1px solid transparent; background: transparent; color: var(--muted); font: 500 11.5px var(--mono); letter-spacing: 0.14em; text-transform: uppercase; padding: 6px 4px; cursor: pointer; text-shadow: 0 2px 20px rgba(7, 10, 18, 0.98); }
+.f-btn:hover, .f-btn.active { color: var(--ember); border-bottom-color: var(--ember); }
+@media (max-width: 900px) { .rpc-grid { grid-template-columns: 1fr; } }
 .page-in { max-width: min(92vw, 920px); width: 100%; display: grid; gap: 20px; justify-items: center; text-align: center; pointer-events: none; }
 .page-in a, .page-in button, .page-in label, .page-in input { pointer-events: auto; }
 .page-in h1 { margin: 0; max-width: 16ch; font-size: clamp(34px, 5vw, 68px); font-weight: 800; letter-spacing: -0.04em; line-height: 1.0; color: var(--ink-hi); text-shadow: var(--tshadow); }
