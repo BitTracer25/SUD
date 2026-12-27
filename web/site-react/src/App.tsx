@@ -56,6 +56,10 @@ export default function App() {
         resetSignal={resetSignal}
       />
 
+      <div className="notice-bar">
+        <strong>Testnet:</strong> SUD-CHAIN-TESTNET-1 · Unaudited experimental build — do not store real value
+      </div>
+
       <header>
         <div className="nav">
           <a
@@ -114,6 +118,54 @@ export default function App() {
         {route === '/github' && <GithubPage />}
         {route === '/downloads' && <DownloadsPage />}
       </main>
+
+      <footer>
+        <div className="wrap">
+          <div className="foot-grid">
+            <div>
+              <div className="foot-brand">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" aria-hidden="true">
+                  <rect width="120" height="120" rx="24" fill="#FF8A3D" />
+                  <path d="M43 26 60 43 43 60 26 43Z" fill="#070A12" />
+                  <path d="M77 26 94 43 77 60 60 43Z" fill="#070A12" />
+                  <path d="M43 60 60 77 43 94 26 77Z" fill="#070A12" />
+                </svg>
+                <span>SUD Chain</span>
+              </div>
+              <p>Open-source proof-of-work blockchain with Falcon-512 signatures and BLAKE3 hashing.</p>
+            </div>
+            <div>
+              <h4>Introduction</h4>
+              <ul>
+                <li><a href="#/" onClick={(e) => { e.preventDefault(); navigate('/'); }}>What is SUD Chain?</a></li>
+                <li><a href="#/get-started" onClick={(e) => { e.preventDefault(); navigate('/get-started'); }}>Get started</a></li>
+                <li><a href="#/wallets" onClick={(e) => { e.preventDefault(); navigate('/wallets'); }}>Wallets</a></li>
+                <li><a href="#/faq" onClick={(e) => { e.preventDefault(); navigate('/faq'); }}>FAQ</a></li>
+              </ul>
+            </div>
+            <div>
+              <h4>Resources</h4>
+              <ul>
+                <li><a href="#/developers" onClick={(e) => { e.preventDefault(); navigate('/developers'); }}>Developers</a></li>
+                <li><a href="#/security" onClick={(e) => { e.preventDefault(); navigate('/security'); }}>Security</a></li>
+                <li><a href="#/downloads" onClick={(e) => { e.preventDefault(); navigate('/downloads'); }}>Downloads</a></li>
+              </ul>
+            </div>
+            <div>
+              <h4>Participate</h4>
+              <ul>
+                <li><a href="#/github" onClick={(e) => { e.preventDefault(); navigate('/github'); }}>GitHub &amp; Source</a></li>
+                <li><a href="https://github.com/BitTracer25/SUD/issues" target="_blank" rel="noopener noreferrer">Report an issue</a></li>
+                <li><a href="https://github.com/BitTracer25/SUD/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">Apache-2.0 License</a></li>
+              </ul>
+            </div>
+          </div>
+          <div className="foot-bottom">
+            <span>© SUD Chain Project · Apache License 2.0</span>
+            <span>SUD-CHAIN-TESTNET-1</span>
+          </div>
+        </div>
+      </footer>
 
       <button
         type="button"
